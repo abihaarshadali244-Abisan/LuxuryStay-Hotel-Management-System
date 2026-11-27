@@ -1,0 +1,61 @@
+import mongoose from "mongoose";
+
+const staffSchema = new mongoose.Schema(
+    {
+        fullName: {
+            type: String,
+            required: [true, "Staff name is required"],
+            trim: true,
+        },
+        email: {
+            type: String,
+            required: [true, "Email is required"],
+            unique: true,
+            lowercase: true,
+            trim: true,
+        },
+        phone: {
+            type: String,
+            required: [true, "Phone number is required"],
+        },
+        position: {
+            type: String,
+            required: [true, "Position is required"],
+        },
+        department: {
+            type: String,
+            enum: [
+                "Reception",
+                "Housekeeping",
+                "Kitchen",
+                "Security",
+                "Management",
+                "Maintenance",
+            ],
+            required: true,
+        },
+        salary: {
+            type: Number,
+            required: true,
+            min: 0,
+        },
+        joiningDate: {
+            type: Date,
+            default: Date.now,
+        },
+        status: {
+            type: String,
+            enum: ["Active", "Inactive"],
+            default: "Active",
+        },
+        address: {
+            type: String,
+            default: "",
+        },
+    },
+    { timestamps: true }
+);
+
+const Staff = mongoose.model("Staff", staffSchema);
+
+export default Staff;
