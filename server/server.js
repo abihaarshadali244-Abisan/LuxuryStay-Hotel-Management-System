@@ -13,6 +13,7 @@ import paymentRoutes from "./routes/paymentRoutes.js";
 import staffRoutes from "./routes/staffRoutes.js";
 import serviceRoutes from "./routes/serviceRoutes.js";
 import housekeepingRoutes from "./routes/housekeepingRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
 
 dotenv.config();
 
@@ -51,6 +52,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/staff", staffRoutes);
 app.use("/api/services", serviceRoutes);
 app.use("/api/housekeeping", housekeepingRoutes);
+app.use("/api/reviews", reviewRoutes);
 // HOME ROUTE
 app.get("/", (req, res) => {
     res.status(200).json({
