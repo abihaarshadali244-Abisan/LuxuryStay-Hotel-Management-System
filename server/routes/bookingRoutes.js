@@ -9,26 +9,27 @@ import {
     checkOutGuest,
 } from "../controllers/bookingController.js";
 
-import protect from "../middleware/authMiddleware.js";
+import authMiddleware from "../middleware/authMiddleware.js";
+import adminMiddleware from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-// Create Booking
-router.post("/", protect, createBooking);
+// Create Booking (Logged-in User)
+router.post("/", authMiddleware, createBooking);
 
-// Get All Bookings
-router.get("/", protect, getAllBookings);
+// Get All Bookings (Admin gets all, Guest gets own)
+router.get("/", authMiddleware, getAllBookings);
 
-// Get Single Booking
-router.get("/:id", protect, getBookingById);
+// Get Single Booking (Admin or Owner)
+router.get("/:id", authMiddleware, getBookingById);
 
-// Cancel Booking
-router.patch("/:id/cancel", protect, cancelBooking);
+// Cancel Booking (Admin or Owner)
+router.patch("/:id/cancel", authMiddleware, cancelBooking);
 
-// Check-In Guest
-router.patch("/:id/checkin", protect, checkInGuest);
+// Check-In Guest (Admin Only)
+router.patch("/:id/checkin", authMiddleware, adminMiddleware, checkInGuest);
 
-// Check-Out Guest
-router.patch("/:id/checkout", protect, checkOutGuest);
+// Check-Out Guest (Admin Only)
+router.patch("/:id/checkout", authMiddleware, adminMiddleware, checkOutGuest);
 
 export default router;

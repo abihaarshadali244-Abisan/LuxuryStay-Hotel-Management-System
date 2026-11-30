@@ -8,23 +8,24 @@ import {
     deleteService,
 } from "../controllers/serviceController.js";
 
-import protect from "../middleware/authMiddleware.js";
+import authMiddleware from "../middleware/authMiddleware.js";
+import adminMiddleware from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-// Create Service
-router.post("/", protect, createService);
+// Create Service (Admin Only)
+router.post("/", authMiddleware, adminMiddleware, createService);
 
-// Get All Services
-router.get("/", protect, getAllServices);
+// Get All Services (Logged-in Users)
+router.get("/", authMiddleware, getAllServices);
 
-// Get Single Service
-router.get("/:id", protect, getServiceById);
+// Get Single Service (Logged-in Users)
+router.get("/:id", authMiddleware, getServiceById);
 
-// Update Service
-router.put("/:id", protect, updateService);
+// Update Service (Admin Only)
+router.put("/:id", authMiddleware, adminMiddleware, updateService);
 
-// Delete Service
-router.delete("/:id", protect, deleteService);
+// Delete Service (Admin Only)
+router.delete("/:id", authMiddleware, adminMiddleware, deleteService);
 
 export default router;

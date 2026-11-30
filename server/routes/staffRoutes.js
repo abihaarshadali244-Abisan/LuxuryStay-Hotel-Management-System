@@ -8,23 +8,24 @@ import {
     deleteStaff,
 } from "../controllers/staffController.js";
 
-import protect from "../middleware/authMiddleware.js";
+import authMiddleware from "../middleware/authMiddleware.js";
+import adminMiddleware from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-// Create Staff
-router.post("/", protect, createStaff);
+// Create Staff (Admin Only)
+router.post("/", authMiddleware, adminMiddleware, createStaff);
 
-// Get All Staff
-router.get("/", protect, getAllStaff);
+// Get All Staff (Admin Only)
+router.get("/", authMiddleware, adminMiddleware, getAllStaff);
 
-// Get Single Staff
-router.get("/:id", protect, getStaffById);
+// Get Single Staff (Admin Only)
+router.get("/:id", authMiddleware, adminMiddleware, getStaffById);
 
-// Update Staff
-router.put("/:id", protect, updateStaff);
+// Update Staff (Admin Only)
+router.put("/:id", authMiddleware, adminMiddleware, updateStaff);
 
-// Delete Staff
-router.delete("/:id", protect, deleteStaff);
+// Delete Staff (Admin Only)
+router.delete("/:id", authMiddleware, adminMiddleware, deleteStaff);
 
 export default router;

@@ -3,6 +3,7 @@ import Booking from "../models/Booking.js";
 
 // ==================================
 // 1. CREATE PAYMENT
+// Admin or Booking Owner
 // ==================================
 export const createPayment = async (req, res) => {
     try {
@@ -23,6 +24,20 @@ export const createPayment = async (req, res) => {
             });
         }
 
+        // Check booking ownership
+        const isAdmin = req.user.role === "admin";
+
+        const isOwner =
+            selectedBooking.guest.toString() === req.user.id;
+
+        if (!isAdmin && !isOwner) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You can only pay for your own bookings.",
+            });
+        }
+
+        // Cancelled booking check
         if (selectedBooking.bookingStatus === "Cancelled") {
             return res.status(400).json({
                 success: false,
@@ -30,6 +45,7 @@ export const createPayment = async (req, res) => {
             });
         }
 
+        // Amount validation
         if (amount !== selectedBooking.totalPrice) {
             return res.status(400).json({
                 success: false,
@@ -37,9 +53,22 @@ export const createPayment = async (req, res) => {
             });
         }
 
+        // Prevent duplicate completed payments
+        const existingPayment = await Payment.findOne({
+            booking,
+            paymentStatus: "Completed",
+        });
+
+        if (existingPayment) {
+            return res.status(400).json({
+                success: false,
+                message: "Payment has already been completed for this booking!",
+            });
+        }
+
         const payment = await Payment.create({
             booking,
-            guest: req.user.id,
+            guest: selectedBooking.guest,
             amount,
             paymentMethod,
             transactionId,
@@ -67,10 +96,20 @@ export const createPayment = async (req, res) => {
 
 // ==================================
 // 2. GET ALL PAYMENTS
+// Admin: All payments
+// Guest: Own payments only
 // ==================================
 export const getAllPayments = async (req, res) => {
     try {
-        const payments = await Payment.find()
+        let query = {};
+
+        if (req.user.role !== "admin") {
+            query = {
+                guest: req.user.id,
+            };
+        }
+
+        const payments = await Payment.find(query)
             .populate("guest", "fullName email")
             .populate("booking");
 
@@ -91,6 +130,7 @@ export const getAllPayments = async (req, res) => {
 
 // ==================================
 // 3. GET SINGLE PAYMENT
+// Admin or Payment Owner
 // ==================================
 export const getPaymentById = async (req, res) => {
     try {
@@ -102,6 +142,18 @@ export const getPaymentById = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Payment not found!",
+            });
+        }
+
+        const isAdmin = req.user.role === "admin";
+
+        const isOwner =
+            payment.guest._id.toString() === req.user.id;
+
+        if (!isAdmin && !isOwner) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You can only view your own payments.",
             });
         }
 

@@ -15,7 +15,6 @@ export const createBooking = async (req, res) => {
             specialRequests,
         } = req.body;
 
-        // Check room exists
         const selectedRoom = await Room.findById(room);
 
         if (!selectedRoom) {
@@ -25,7 +24,6 @@ export const createBooking = async (req, res) => {
             });
         }
 
-        // Check dates
         const checkIn = new Date(checkInDate);
         const checkOut = new Date(checkOutDate);
 
@@ -40,15 +38,12 @@ export const createBooking = async (req, res) => {
             });
         }
 
-        // Calculate nights
         const nights = Math.ceil(
             (checkOut - checkIn) / (1000 * 60 * 60 * 24)
         );
 
-        // Calculate total price
         const totalPrice = nights * selectedRoom.pricePerNight;
 
-        // Check guest capacity
         const totalGuests = (adults || 1) + (children || 0);
 
         if (totalGuests > selectedRoom.capacity) {
@@ -58,7 +53,6 @@ export const createBooking = async (req, res) => {
             });
         }
 
-        // Check room availability
         const existingBooking = await Booking.findOne({
             room: room,
             bookingStatus: {
@@ -79,7 +73,6 @@ export const createBooking = async (req, res) => {
             });
         }
 
-        // Create booking
         const booking = await Booking.create({
             guest: req.user.id,
             room,
@@ -108,10 +101,20 @@ export const createBooking = async (req, res) => {
 
 // ==================================
 // 2. GET ALL BOOKINGS
+// Admin: All bookings
+// Other users: Their own bookings
 // ==================================
 export const getAllBookings = async (req, res) => {
     try {
-        const bookings = await Booking.find()
+        let query = {};
+
+        if (req.user.role !== "admin") {
+            query = {
+                guest: req.user.id,
+            };
+        }
+
+        const bookings = await Booking.find(query)
             .populate("guest", "fullName email")
             .populate("room", "roomNumber roomType pricePerNight");
 
@@ -132,6 +135,7 @@ export const getAllBookings = async (req, res) => {
 
 // ==================================
 // 3. GET SINGLE BOOKING
+// Admin or Booking Owner
 // ==================================
 export const getBookingById = async (req, res) => {
     try {
@@ -143,6 +147,16 @@ export const getBookingById = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Booking not found!",
+            });
+        }
+
+        const isAdmin = req.user.role === "admin";
+        const isOwner = booking.guest._id.toString() === req.user.id;
+
+        if (!isAdmin && !isOwner) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You can only view your own bookings.",
             });
         }
 
@@ -162,6 +176,7 @@ export const getBookingById = async (req, res) => {
 
 // ==================================
 // 4. CANCEL BOOKING
+// Admin or Booking Owner
 // ==================================
 export const cancelBooking = async (req, res) => {
     try {
@@ -171,6 +186,37 @@ export const cancelBooking = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Booking not found!",
+            });
+        }
+
+        const isAdmin = req.user.role === "admin";
+        const isOwner = booking.guest.toString() === req.user.id;
+
+        if (!isAdmin && !isOwner) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You can only cancel your own bookings.",
+            });
+        }
+
+        if (booking.bookingStatus === "Checked-In") {
+            return res.status(400).json({
+                success: false,
+                message: "Checked-in bookings cannot be cancelled.",
+            });
+        }
+
+        if (booking.bookingStatus === "Checked-Out") {
+            return res.status(400).json({
+                success: false,
+                message: "Checked-out bookings cannot be cancelled.",
+            });
+        }
+
+        if (booking.bookingStatus === "Cancelled") {
+            return res.status(400).json({
+                success: false,
+                message: "Booking is already cancelled.",
             });
         }
 
@@ -192,11 +238,19 @@ export const cancelBooking = async (req, res) => {
     }
 };
 
+
 // ==================================
-// 5. CHECK-IN GUEST
+// 5. CHECK-IN GUEST (Admin Only)
 // ==================================
 export const checkInGuest = async (req, res) => {
     try {
+        if (req.user.role !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. Admin privileges required.",
+            });
+        }
+
         const booking = await Booking.findById(req.params.id);
 
         if (!booking) {
@@ -237,11 +291,20 @@ export const checkInGuest = async (req, res) => {
         });
     }
 };
+
+
 // ==================================
-// 6. CHECK-OUT GUEST
+// 6. CHECK-OUT GUEST (Admin Only)
 // ==================================
 export const checkOutGuest = async (req, res) => {
     try {
+        if (req.user.role !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. Admin privileges required.",
+            });
+        }
+
         const booking = await Booking.findById(req.params.id);
 
         if (!booking) {
