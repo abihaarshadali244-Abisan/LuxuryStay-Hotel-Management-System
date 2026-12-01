@@ -20,6 +20,8 @@ import invoiceRoutes from "./routes/invoiceRoutes.js";
 import serviceRequestRoutes from "./routes/serviceRequestRoutes.js";
 import settingRoutes from "./routes/settingRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
+
 dotenv.config();
 
 const app = express();
@@ -64,6 +66,7 @@ app.use("/api/invoices", invoiceRoutes);
 app.use("/api/service-requests", serviceRequestRoutes);
 app.use("/api/settings", settingRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/reports", reportRoutes);
 // HOME ROUTE
 app.get("/", (req, res) => {
     res.status(200).json({
