@@ -22,7 +22,7 @@ import settingRoutes from "./routes/settingRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import demandForecastRoutes from "./routes/demandForecastRoutes.js";
-
+import pricingAnalyticsRoutes from "./routes/pricingAnalyticsRoutes.js";
 dotenv.config();
 
 const app = express();
@@ -69,6 +69,7 @@ app.use("/api/settings", settingRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/demand-forecast", demandForecastRoutes);
+app.use("/api/pricing-analytics", pricingAnalyticsRoutes);
 // HOME ROUTE
 app.get("/", (req, res) => {
     res.status(200).json({
