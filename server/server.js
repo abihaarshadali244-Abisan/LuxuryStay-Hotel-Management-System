@@ -17,6 +17,7 @@ import reviewRoutes from "./routes/reviewRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import maintenanceRoutes from "./routes/maintenanceRoutes.js";
 import invoiceRoutes from "./routes/invoiceRoutes.js";
+import serviceRequestRoutes from "./routes/serviceRequestRoutes.js";
 dotenv.config();
 
 const app = express();
@@ -58,6 +59,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/maintenance", maintenanceRoutes);
 app.use("/api/invoices", invoiceRoutes);
+app.use("/api/service-requests", serviceRequestRoutes);
 // HOME ROUTE
 app.get("/", (req, res) => {
     res.status(200).json({
