@@ -1,15 +1,15 @@
-
 import express from "express";
 
 import {
-  createReview,
-  getAllReviews,
-  getReviewById,
-  updateReview,
-  deleteReview,
+    createReview,
+    getAllReviews,
+    getReviewById,
+    updateReview,
+    deleteReview,
 } from "../controllers/reviewController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
+import { validateObjectId } from "../middleware/validateMiddleware.js";
 
 const router = express.Router();
 
@@ -20,12 +20,12 @@ router.post("/", authMiddleware, createReview);
 router.get("/", getAllReviews);
 
 // Get Review By ID
-router.get("/:id", getReviewById);
+router.get("/:id", validateObjectId(), getReviewById);
 
-// Update Review
-router.put("/:id", authMiddleware, updateReview);
+// Update Review (Owner or Admin/Manager)
+router.put("/:id", authMiddleware, validateObjectId(), updateReview);
 
-// Delete Review
-router.delete("/:id", authMiddleware, deleteReview);
+// Delete Review (Owner or Admin/Manager)
+router.delete("/:id", authMiddleware, validateObjectId(), deleteReview);
 
 export default router;

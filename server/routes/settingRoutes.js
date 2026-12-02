@@ -7,6 +7,8 @@ import express from "express";
 import {
     getSettings,
     updateSettings,
+    triggerBackup,
+    getBackups,
 } from "../controllers/settingController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
@@ -19,5 +21,9 @@ router.get("/", authMiddleware, getSettings);
 
 // Update settings (Admin only)
 router.put("/", authMiddleware, adminMiddleware, updateSettings);
+
+// Database backup endpoints (Admin only)
+router.post("/backup", authMiddleware, adminMiddleware, triggerBackup);
+router.get("/backups", authMiddleware, adminMiddleware, getBackups);
 
 export default router;

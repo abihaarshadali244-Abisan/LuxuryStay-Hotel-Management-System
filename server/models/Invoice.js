@@ -40,6 +40,15 @@ const invoiceSchema = new mongoose.Schema(
             min: 0,
         },
 
+        serviceItems: [
+            {
+                serviceName: { type: String, trim: true },
+                quantity: { type: Number, min: 1, default: 1 },
+                unitPrice: { type: Number, min: 0, default: 0 },
+                totalPrice: { type: Number, min: 0, default: 0 },
+            },
+        ],
+
         additionalCharges: {
             type: Number,
             default: 0,
@@ -114,6 +123,10 @@ const invoiceSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+invoiceSchema.index({ booking: 1 });
+invoiceSchema.index({ guest: 1, createdAt: -1 });
+invoiceSchema.index({ paymentStatus: 1, status: 1 });
 
 const Invoice = mongoose.model("Invoice", invoiceSchema);
 

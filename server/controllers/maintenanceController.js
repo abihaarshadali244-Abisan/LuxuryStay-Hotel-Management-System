@@ -5,6 +5,7 @@
 import Maintenance from "../models/Maintenance.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
+import { notifyRoles, notifyUser } from "../utils/notificationHelper.js";
 
 // ========================================
 // 1. CREATE MAINTENANCE REQUEST
@@ -45,9 +46,24 @@ export const createMaintenance = async (req, res) => {
             priority,
         });
 
-        const populatedMaintenance = await Maintenance.findById(
-            maintenance._id
-        )
+        // Mark room under Maintenance for Urgent issues when not occupied
+        if (priority === "Urgent" && roomExists.status !== "Occupied") {
+            roomExists.status = "Maintenance";
+            await roomExists.save();
+        }
+
+        await notifyRoles({
+            roles: ["admin", "manager", "staff"],
+            title: `New Maintenance Request (${maintenance.priority})`,
+            message: `Room ${roomExists.roomNumber}: ${maintenance.title}`,
+            type: "Maintenance",
+            priority: ["High", "Urgent"].includes(maintenance.priority) ? "High" : "Normal",
+            relatedModel: "Maintenance",
+            relatedId: maintenance._id,
+            createdBy: req.user.id,
+        });
+
+        const populatedMaintenance = await Maintenance.findById(maintenance._id)
             .populate("room", "roomNumber roomType")
             .populate("reportedBy", "fullName email")
             .populate("assignedTo", "fullName email");
@@ -57,7 +73,6 @@ export const createMaintenance = async (req, res) => {
             message: "Maintenance request created successfully!",
             maintenance: populatedMaintenance,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -66,36 +81,22 @@ export const createMaintenance = async (req, res) => {
     }
 };
 
-
 // ========================================
 // 2. GET ALL MAINTENANCE REQUESTS
 // ========================================
 
 export const getAllMaintenance = async (req, res) => {
     try {
-        let filter = {};
+        const filter = {};
 
-        // Guests can only see their own requests
         if (req.user.role === "guest") {
             filter.reportedBy = req.user.id;
         }
 
-        // Optional filters
-        if (req.query.status) {
-            filter.status = req.query.status;
-        }
-
-        if (req.query.priority) {
-            filter.priority = req.query.priority;
-        }
-
-        if (req.query.room) {
-            filter.room = req.query.room;
-        }
-
-        if (req.query.assignedTo) {
-            filter.assignedTo = req.query.assignedTo;
-        }
+        if (req.query.status) filter.status = req.query.status;
+        if (req.query.priority) filter.priority = req.query.priority;
+        if (req.query.room) filter.room = req.query.room;
+        if (req.query.assignedTo) filter.assignedTo = req.query.assignedTo;
 
         const maintenanceRequests = await Maintenance.find(filter)
             .populate("room", "roomNumber roomType")
@@ -108,7 +109,6 @@ export const getAllMaintenance = async (req, res) => {
             totalRequests: maintenanceRequests.length,
             maintenanceRequests,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -116,7 +116,6 @@ export const getAllMaintenance = async (req, res) => {
         });
     }
 };
-
 
 // ========================================
 // 3. GET MAINTENANCE BY ID
@@ -136,7 +135,6 @@ export const getMaintenanceById = async (req, res) => {
             });
         }
 
-        // Guests can only access their own requests
         if (
             req.user.role === "guest" &&
             maintenance.reportedBy._id.toString() !== req.user.id
@@ -151,7 +149,6 @@ export const getMaintenanceById = async (req, res) => {
             success: true,
             maintenance,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -159,7 +156,6 @@ export const getMaintenanceById = async (req, res) => {
         });
     }
 };
-
 
 // ========================================
 // 4. ASSIGN MAINTENANCE TO STAFF
@@ -201,7 +197,7 @@ export const assignMaintenance = async (req, res) => {
             });
         }
 
-        if (staffMember.status === "inactive") {
+        if (staffMember.status !== "active") {
             return res.status(400).json({
                 success: false,
                 message: "Cannot assign task to inactive staff.",
@@ -223,9 +219,18 @@ export const assignMaintenance = async (req, res) => {
 
         await maintenance.save();
 
-        const updatedMaintenance = await Maintenance.findById(
-            maintenance._id
-        )
+        await notifyUser({
+            recipient: assignedTo,
+            title: "Maintenance Task Assigned",
+            message: `You were assigned: ${maintenance.title} (${maintenance.priority}).`,
+            type: "Maintenance",
+            priority: ["High", "Urgent"].includes(maintenance.priority) ? "High" : "Normal",
+            relatedModel: "Maintenance",
+            relatedId: maintenance._id,
+            createdBy: req.user.id,
+        });
+
+        const updatedMaintenance = await Maintenance.findById(maintenance._id)
             .populate("room", "roomNumber roomType")
             .populate("reportedBy", "fullName email")
             .populate("assignedTo", "fullName email role");
@@ -235,7 +240,6 @@ export const assignMaintenance = async (req, res) => {
             message: "Maintenance assigned successfully!",
             maintenance: updatedMaintenance,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -243,7 +247,6 @@ export const assignMaintenance = async (req, res) => {
         });
     }
 };
-
 
 // ========================================
 // 5. UPDATE MAINTENANCE STATUS
@@ -277,7 +280,6 @@ export const updateMaintenanceStatus = async (req, res) => {
             });
         }
 
-        // Assigned staff can update their own tasks
         if (
             ["staff", "receptionist"].includes(req.user.role) &&
             maintenance.assignedTo?.toString() !== req.user.id
@@ -288,7 +290,6 @@ export const updateMaintenanceStatus = async (req, res) => {
             });
         }
 
-        // Guests cannot update task status
         if (req.user.role === "guest") {
             return res.status(403).json({
                 success: false,
@@ -296,7 +297,6 @@ export const updateMaintenanceStatus = async (req, res) => {
             });
         }
 
-        // Closed requests cannot be reopened
         if (maintenance.status === "Closed") {
             return res.status(400).json({
                 success: false,
@@ -310,17 +310,38 @@ export const updateMaintenanceStatus = async (req, res) => {
             maintenance.resolutionNotes = resolutionNotes;
         }
 
-        if (status === "Resolved") {
-            maintenance.resolvedAt = new Date();
+        if (status === "Resolved" || status === "Closed") {
+            maintenance.resolvedAt = maintenance.resolvedAt || new Date();
+
+            // Restore room from Maintenance if no other open maintenance requests remain
+            const otherOpen = await Maintenance.findOne({
+                _id: { $ne: maintenance._id },
+                room: maintenance.room,
+                status: { $in: ["Pending", "Assigned", "In Progress"] },
+            });
+            if (!otherOpen) {
+                await Room.findOneAndUpdate(
+                    { _id: maintenance.room, status: "Maintenance" },
+                    { status: "Available" }
+                );
+            }
         } else {
             maintenance.resolvedAt = null;
         }
 
         await maintenance.save();
 
-        const updatedMaintenance = await Maintenance.findById(
-            maintenance._id
-        )
+        await notifyUser({
+            recipient: maintenance.reportedBy,
+            title: "Maintenance Status Updated",
+            message: `Your maintenance request "${maintenance.title}" is now ${status}.`,
+            type: "Maintenance",
+            relatedModel: "Maintenance",
+            relatedId: maintenance._id,
+            createdBy: req.user.id,
+        });
+
+        const updatedMaintenance = await Maintenance.findById(maintenance._id)
             .populate("room", "roomNumber roomType")
             .populate("reportedBy", "fullName email")
             .populate("assignedTo", "fullName email role");
@@ -330,7 +351,6 @@ export const updateMaintenanceStatus = async (req, res) => {
             message: "Maintenance status updated successfully!",
             maintenance: updatedMaintenance,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -338,7 +358,6 @@ export const updateMaintenanceStatus = async (req, res) => {
         });
     }
 };
-
 
 // ========================================
 // 6. DELETE MAINTENANCE REQUEST
@@ -361,7 +380,6 @@ export const deleteMaintenance = async (req, res) => {
             success: true,
             message: "Maintenance request deleted successfully!",
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,

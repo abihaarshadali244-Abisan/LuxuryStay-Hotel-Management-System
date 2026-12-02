@@ -1,19 +1,43 @@
 import Booking from "../models/Booking.js";
 import Room from "../models/Room.js";
+import User from "../models/User.js";
+import RoomKey from "../models/RoomKey.js";
+import Housekeeping from "../models/Housekeeping.js";
+import { notifyRoles, notifyUser } from "../utils/notificationHelper.js";
+
+const STAFF_ROLES = ["admin", "manager", "receptionist"];
 
 // ==================================
-// 1. CREATE BOOKING
+// 1. CREATE BOOKING (Guest or Staff on behalf of Guest)
 // ==================================
 export const createBooking = async (req, res) => {
     try {
         const {
             room,
+            guest,
+            guestId,
             checkInDate,
             checkOutDate,
             adults,
             children,
             specialRequests,
+            confirmImmediately,
         } = req.body;
+
+        const isStaff = STAFF_ROLES.includes(req.user.role);
+        let bookingGuestId = req.user.id;
+
+        if (isStaff && (guestId || guest)) {
+            const targetGuestId = guestId || guest;
+            const guestUser = await User.findById(targetGuestId);
+            if (!guestUser) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Guest user not found!",
+                });
+            }
+            bookingGuestId = guestUser._id;
+        }
 
         const selectedRoom = await Room.findById(room);
 
@@ -21,6 +45,13 @@ export const createBooking = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Room not found!",
+            });
+        }
+
+        if (selectedRoom.status === "Maintenance") {
+            return res.status(400).json({
+                success: false,
+                message: "Room is currently under maintenance and cannot be booked.",
             });
         }
 
@@ -73,23 +104,52 @@ export const createBooking = async (req, res) => {
             });
         }
 
+        const bookingStatus = isStaff && confirmImmediately ? "Confirmed" : "Pending";
+
         const booking = await Booking.create({
-            guest: req.user.id,
+            guest: bookingGuestId,
             room,
             checkInDate: checkIn,
             checkOutDate: checkOut,
             adults: adults || 1,
             children: children || 0,
             totalPrice,
+            bookingStatus,
             specialRequests,
+            createdBy: req.user.id,
         });
+
+        if (bookingStatus === "Confirmed" && selectedRoom.status === "Available") {
+            selectedRoom.status = "Reserved";
+            await selectedRoom.save();
+        }
+
+        await Promise.all([
+            notifyRoles({
+                roles: ["admin", "manager", "receptionist"],
+                title: "New Room Booking",
+                message: `Booking #${booking._id} created for Room ${selectedRoom.roomNumber} (${nights} night(s)).`,
+                type: "Booking",
+                relatedModel: "Booking",
+                relatedId: booking._id,
+                createdBy: req.user.id,
+            }),
+            notifyUser({
+                recipient: bookingGuestId,
+                title: `Booking ${bookingStatus}`,
+                message: `Your reservation for Room ${selectedRoom.roomNumber} (${selectedRoom.roomType}) is ${bookingStatus}.`,
+                type: "Booking",
+                relatedModel: "Booking",
+                relatedId: booking._id,
+                createdBy: req.user.id,
+            }),
+        ]);
 
         res.status(201).json({
             success: true,
             message: "Booking created successfully!",
             booking,
         });
-
     } catch (error) {
         res.status(400).json({
             success: false,
@@ -98,32 +158,44 @@ export const createBooking = async (req, res) => {
     }
 };
 
-
 // ==================================
 // 2. GET ALL BOOKINGS
-// Admin: All bookings
-// Other users: Their own bookings
 // ==================================
 export const getAllBookings = async (req, res) => {
     try {
-        let query = {};
+        const query = {};
 
-        if (req.user.role !== "admin") {
-            query = {
-                guest: req.user.id,
-            };
+        if (!STAFF_ROLES.includes(req.user.role)) {
+            query.guest = req.user.id;
+        } else if (req.query.guest) {
+            query.guest = req.query.guest;
         }
 
-        const bookings = await Booking.find(query)
-            .populate("guest", "fullName email")
-            .populate("room", "roomNumber roomType pricePerNight");
+        if (req.query.bookingStatus) query.bookingStatus = req.query.bookingStatus;
+        if (req.query.paymentStatus) query.paymentStatus = req.query.paymentStatus;
+        if (req.query.room) query.room = req.query.room;
+
+        let dbQuery = Booking.find(query)
+            .populate("guest", "fullName email phone")
+            .populate("room", "roomNumber roomType pricePerNight status")
+            .sort({ createdAt: -1 });
+
+        if (req.query.page || req.query.limit) {
+            const pageNum = Math.max(1, Number(req.query.page) || 1);
+            const limitNum = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+            dbQuery = dbQuery.skip((pageNum - 1) * limitNum).limit(limitNum);
+        }
+
+        const [bookings, totalBookings] = await Promise.all([
+            dbQuery,
+            Booking.countDocuments(query),
+        ]);
 
         res.status(200).json({
             success: true,
-            totalBookings: bookings.length,
+            totalBookings,
             bookings,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -132,16 +204,14 @@ export const getAllBookings = async (req, res) => {
     }
 };
 
-
 // ==================================
 // 3. GET SINGLE BOOKING
-// Admin or Booking Owner
 // ==================================
 export const getBookingById = async (req, res) => {
     try {
         const booking = await Booking.findById(req.params.id)
-            .populate("guest", "fullName email")
-            .populate("room", "roomNumber roomType pricePerNight");
+            .populate("guest", "fullName email phone")
+            .populate("room", "roomNumber roomType pricePerNight status");
 
         if (!booking) {
             return res.status(404).json({
@@ -150,10 +220,10 @@ export const getBookingById = async (req, res) => {
             });
         }
 
-        const isAdmin = req.user.role === "admin";
+        const isStaff = STAFF_ROLES.includes(req.user.role);
         const isOwner = booking.guest._id.toString() === req.user.id;
 
-        if (!isAdmin && !isOwner) {
+        if (!isStaff && !isOwner) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied. You can only view your own bookings.",
@@ -164,7 +234,6 @@ export const getBookingById = async (req, res) => {
             success: true,
             booking,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -173,10 +242,165 @@ export const getBookingById = async (req, res) => {
     }
 };
 
+// ==================================
+// 4. CONFIRM BOOKING (Admin / Manager / Receptionist)
+// ==================================
+export const confirmBooking = async (req, res) => {
+    try {
+        const booking = await Booking.findById(req.params.id);
+
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found!",
+            });
+        }
+
+        if (booking.bookingStatus !== "Pending") {
+            return res.status(400).json({
+                success: false,
+                message: `Only pending bookings can be confirmed. Current status: ${booking.bookingStatus}.`,
+            });
+        }
+
+        booking.bookingStatus = "Confirmed";
+        await booking.save();
+
+        const room = await Room.findById(booking.room);
+        if (room && room.status === "Available") {
+            room.status = "Reserved";
+            await room.save();
+        }
+
+        await notifyUser({
+            recipient: booking.guest,
+            title: "Booking Confirmed",
+            message: `Your booking #${booking._id} has been confirmed!`,
+            type: "Booking",
+            relatedModel: "Booking",
+            relatedId: booking._id,
+            createdBy: req.user.id,
+        });
+
+        res.status(200).json({
+            success: true,
+            message: "Booking confirmed successfully!",
+            booking,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
 
 // ==================================
-// 4. CANCEL BOOKING
-// Admin or Booking Owner
+// 5. ASSIGN / CHANGE ROOM FOR A BOOKING
+// ==================================
+export const assignRoomToBooking = async (req, res) => {
+    try {
+        const { roomId } = req.body;
+        if (!roomId) {
+            return res.status(400).json({
+                success: false,
+                message: "New roomId is required.",
+            });
+        }
+
+        const booking = await Booking.findById(req.params.id);
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found!",
+            });
+        }
+
+        if (["Cancelled", "Checked-Out"].includes(booking.bookingStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Cannot reassign room for cancelled or checked-out bookings.",
+            });
+        }
+
+        const newRoom = await Room.findById(roomId);
+        if (!newRoom) {
+            return res.status(404).json({
+                success: false,
+                message: "Target room not found!",
+            });
+        }
+
+        if (newRoom.status === "Maintenance") {
+            return res.status(400).json({
+                success: false,
+                message: "Cannot assign a room under maintenance.",
+            });
+        }
+
+        const totalGuests = (booking.adults || 1) + (booking.children || 0);
+        if (totalGuests > newRoom.capacity) {
+            return res.status(400).json({
+                success: false,
+                message: `Target room capacity (${newRoom.capacity}) is smaller than booking guests (${totalGuests}).`,
+            });
+        }
+
+        const conflict = await Booking.findOne({
+            _id: { $ne: booking._id },
+            room: roomId,
+            bookingStatus: { $nin: ["Cancelled", "Checked-Out"] },
+            checkInDate: { $lt: booking.checkOutDate },
+            checkOutDate: { $gt: booking.checkInDate },
+        });
+
+        if (conflict) {
+            return res.status(400).json({
+                success: false,
+                message: "Target room is already booked for these dates.",
+            });
+        }
+
+        const oldRoomId = booking.room;
+        const nights = Math.ceil(
+            (booking.checkOutDate - booking.checkInDate) / (1000 * 60 * 60 * 24)
+        );
+
+        booking.room = newRoom._id;
+        booking.totalPrice = nights * newRoom.pricePerNight;
+        await booking.save();
+
+        if (oldRoomId && oldRoomId.toString() !== newRoom._id.toString()) {
+            const oldRoom = await Room.findById(oldRoomId);
+            if (oldRoom && ["Reserved", "Occupied"].includes(oldRoom.status)) {
+                oldRoom.status = "Available";
+                await oldRoom.save();
+            }
+        }
+
+        if (booking.bookingStatus === "Checked-In") {
+            newRoom.status = "Occupied";
+            await newRoom.save();
+        } else if (booking.bookingStatus === "Confirmed" && newRoom.status === "Available") {
+            newRoom.status = "Reserved";
+            await newRoom.save();
+        }
+
+        res.status(200).json({
+            success: true,
+            message: `Room ${newRoom.roomNumber} assigned to booking successfully!`,
+            booking,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// ==================================
+// 6. CANCEL BOOKING
 // ==================================
 export const cancelBooking = async (req, res) => {
     try {
@@ -189,10 +413,10 @@ export const cancelBooking = async (req, res) => {
             });
         }
 
-        const isAdmin = req.user.role === "admin";
+        const isStaff = STAFF_ROLES.includes(req.user.role);
         const isOwner = booking.guest.toString() === req.user.id;
 
-        if (!isAdmin && !isOwner) {
+        if (!isStaff && !isOwner) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied. You can only cancel your own bookings.",
@@ -221,15 +445,36 @@ export const cancelBooking = async (req, res) => {
         }
 
         booking.bookingStatus = "Cancelled";
-
         await booking.save();
+
+        const room = await Room.findById(booking.room);
+        if (room && room.status === "Reserved") {
+            const otherActive = await Booking.findOne({
+                _id: { $ne: booking._id },
+                room: room._id,
+                bookingStatus: { $in: ["Confirmed", "Checked-In"] },
+            });
+            if (!otherActive) {
+                room.status = "Available";
+                await room.save();
+            }
+        }
+
+        await notifyRoles({
+            roles: ["admin", "manager", "receptionist"],
+            title: "Booking Cancelled",
+            message: `Booking #${booking._id} has been cancelled.`,
+            type: "Booking",
+            relatedModel: "Booking",
+            relatedId: booking._id,
+            createdBy: req.user.id,
+        });
 
         res.status(200).json({
             success: true,
             message: "Booking cancelled successfully!",
             booking,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -238,19 +483,11 @@ export const cancelBooking = async (req, res) => {
     }
 };
 
-
 // ==================================
-// 5. CHECK-IN GUEST (Admin Only)
+// 7. CHECK-IN GUEST (Admin / Manager / Receptionist)
 // ==================================
 export const checkInGuest = async (req, res) => {
     try {
-        if (req.user.role !== "admin") {
-            return res.status(403).json({
-                success: false,
-                message: "Access denied. Admin privileges required.",
-            });
-        }
-
         const booking = await Booking.findById(req.params.id);
 
         if (!booking) {
@@ -274,16 +511,80 @@ export const checkInGuest = async (req, res) => {
             });
         }
 
-        booking.bookingStatus = "Checked-In";
+        if (booking.bookingStatus === "Checked-Out") {
+            return res.status(400).json({
+                success: false,
+                message: "Checked-out booking cannot be checked in again!",
+            });
+        }
 
+        const room = await Room.findById(booking.room);
+        if (!room) {
+            return res.status(404).json({
+                success: false,
+                message: "Assigned room not found!",
+            });
+        }
+
+        if (room.status === "Maintenance") {
+            return res.status(400).json({
+                success: false,
+                message: "Assigned room is under maintenance. Please reassign a room before check-in.",
+            });
+        }
+
+        if (room.status === "Occupied") {
+            return res.status(400).json({
+                success: false,
+                message: "Assigned room is currently occupied.",
+            });
+        }
+
+        booking.bookingStatus = "Checked-In";
+        booking.checkedInAt = new Date();
         await booking.save();
+
+        room.status = "Occupied";
+        await room.save();
+
+        // Optional automated key issuance on check-in
+        let issuedKey = null;
+        const { keyNumber, keyType, issueKey } = req.body || {};
+        if (keyNumber || issueKey) {
+            const existingKey = await RoomKey.findOne({
+                booking: booking._id,
+                status: "Issued",
+            });
+            if (!existingKey) {
+                issuedKey = await RoomKey.create({
+                    booking: booking._id,
+                    guest: booking.guest,
+                    room: room._id,
+                    keyNumber:
+                        keyNumber || `KEY-${room.roomNumber}-${Date.now().toString().slice(-4)}`,
+                    keyType: keyType || "Key Card",
+                    issuedBy: req.user.id,
+                });
+            }
+        }
+
+        await notifyUser({
+            recipient: booking.guest,
+            title: "Welcome to LuxuryStay!",
+            message: `You are checked into Room ${room.roomNumber}. Enjoy your stay!`,
+            type: "Booking",
+            relatedModel: "Booking",
+            relatedId: booking._id,
+            createdBy: req.user.id,
+        });
 
         res.status(200).json({
             success: true,
             message: "Guest checked in successfully!",
             booking,
+            roomStatus: room.status,
+            ...(issuedKey && { roomKey: issuedKey }),
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -292,19 +593,11 @@ export const checkInGuest = async (req, res) => {
     }
 };
 
-
 // ==================================
-// 6. CHECK-OUT GUEST (Admin Only)
+// 8. CHECK-OUT GUEST (Admin / Manager / Receptionist)
 // ==================================
 export const checkOutGuest = async (req, res) => {
     try {
-        if (req.user.role !== "admin") {
-            return res.status(403).json({
-                success: false,
-                message: "Access denied. Admin privileges required.",
-            });
-        }
-
         const booking = await Booking.findById(req.params.id);
 
         if (!booking) {
@@ -322,15 +615,68 @@ export const checkOutGuest = async (req, res) => {
         }
 
         booking.bookingStatus = "Checked-Out";
-
+        booking.checkedOutAt = new Date();
         await booking.save();
+
+        // Update room to Cleaning
+        const room = await Room.findById(booking.room);
+        if (room) {
+            room.status = "Cleaning";
+            await room.save();
+        }
+
+        // Return any active room keys for this booking
+        await RoomKey.updateMany(
+            { booking: booking._id, status: "Issued" },
+            { $set: { status: "Returned", returnedAt: new Date() } }
+        );
+
+        // Schedule housekeeping cleaning task automatically if none pending
+        const pendingCleaning = await Housekeeping.findOne({
+            room: booking.room,
+            taskType: "Cleaning",
+            status: { $in: ["Pending", "In Progress"] },
+        });
+
+        let cleaningTask = null;
+        if (!pendingCleaning) {
+            cleaningTask = await Housekeeping.create({
+                room: booking.room,
+                taskType: "Cleaning",
+                priority: "High",
+                notes: `Auto-scheduled post-checkout cleaning for Booking #${booking._id}`,
+            });
+        }
+
+        await Promise.all([
+            notifyRoles({
+                roles: ["admin", "manager", "staff"],
+                title: "Post-Checkout Cleaning Required",
+                message: `Room ${room?.roomNumber || booking.room} checked out and marked for Cleaning.`,
+                type: "Housekeeping",
+                priority: "High",
+                relatedModel: "Room",
+                relatedId: booking.room,
+                createdBy: req.user.id,
+            }),
+            notifyUser({
+                recipient: booking.guest,
+                title: "Thank You for Staying with LuxuryStay",
+                message: "You have been checked out. We hope to welcome you again soon!",
+                type: "Booking",
+                relatedModel: "Booking",
+                relatedId: booking._id,
+                createdBy: req.user.id,
+            }),
+        ]);
 
         res.status(200).json({
             success: true,
             message: "Guest checked out successfully!",
             booking,
+            roomStatus: room ? room.status : undefined,
+            ...(cleaningTask && { cleaningTask }),
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,

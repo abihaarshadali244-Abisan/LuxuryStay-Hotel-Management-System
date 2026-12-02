@@ -16,6 +16,8 @@ const serviceSchema = new mongoose.Schema(
                 "Spa",
                 "Restaurant",
                 "Airport Transfer",
+                "Wake-Up Call",
+                "Concierge",
                 "Other",
             ],
             required: true,

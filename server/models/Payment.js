@@ -8,6 +8,12 @@ const paymentSchema = new mongoose.Schema(
             required: true,
         },
 
+        invoice: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Invoice",
+            default: null,
+        },
+
         guest: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
@@ -51,6 +57,9 @@ const paymentSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+paymentSchema.index({ booking: 1, paymentStatus: 1 });
+paymentSchema.index({ guest: 1, paymentDate: -1 });
 
 const Payment = mongoose.model("Payment", paymentSchema);
 

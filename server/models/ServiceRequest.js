@@ -83,6 +83,9 @@ const serviceRequestSchema = new mongoose.Schema(
     }
 );
 
+serviceRequestSchema.index({ booking: 1, status: 1 });
+serviceRequestSchema.index({ guest: 1, createdAt: -1 });
+
 const ServiceRequest = mongoose.model(
     "ServiceRequest",
     serviceRequestSchema

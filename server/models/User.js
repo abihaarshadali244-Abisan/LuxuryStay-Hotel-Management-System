@@ -1,3 +1,4 @@
+
 // ========================================
 // LUXURYSTAY - USER MODEL
 // ========================================
@@ -34,6 +35,24 @@ const userSchema = new mongoose.Schema(
             default: "",
         },
 
+        address: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        nationality: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        idNumber: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
         role: {
             type: String,
             enum: [
@@ -57,6 +76,91 @@ const userSchema = new mongoose.Schema(
             default: "",
         },
 
+        // ========================================
+        // GUEST PREFERENCES
+        // ========================================
+
+        preferences: {
+            bedType: {
+                type: String,
+                enum: [
+                    "Single",
+                    "Double",
+                    "Queen",
+                    "King",
+                    "Twin",
+                    "No Preference",
+                ],
+                default: "No Preference",
+            },
+
+            foodPreferences: {
+                type: [String],
+                default: [],
+            },
+
+            smokingPreference: {
+                type: String,
+                enum: [
+                    "Smoking",
+                    "Non-Smoking",
+                    "No Preference",
+                ],
+                default: "No Preference",
+            },
+
+            accessibilityRequirements: {
+                type: String,
+                default: "",
+            },
+
+            specialRequests: {
+                type: String,
+                default: "",
+            },
+
+            roomTemperature: {
+                type: Number,
+                default: null,
+                min: 16,
+                max: 30,
+            },
+        },
+
+        // ========================================
+        // GDPR PRIVACY & USER CONSENT
+        // ========================================
+
+        gdprConsent: {
+            type: Boolean,
+            default: false,
+        },
+
+        consentUpdatedAt: {
+            type: Date,
+            default: null,
+        },
+
+        dataProcessingPurposes: {
+            marketing: {
+                type: Boolean,
+                default: false,
+            },
+            analytics: {
+                type: Boolean,
+                default: false,
+            },
+            thirdPartySharing: {
+                type: Boolean,
+                default: false,
+            },
+        },
+
+        tokenVersion: {
+            type: Number,
+            default: 0,
+        },
+
         lastLogin: {
             type: Date,
             default: null,
@@ -67,7 +171,10 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-// Hash password before saving
+// ========================================
+// HASH PASSWORD BEFORE SAVING
+// ========================================
+
 userSchema.pre("save", async function () {
     if (!this.isModified("password")) {
         return;
@@ -76,12 +183,18 @@ userSchema.pre("save", async function () {
     this.password = await bcrypt.hash(this.password, 10);
 });
 
-// Compare entered password with hashed password
+// ========================================
+// COMPARE PASSWORD
+// ========================================
+
 userSchema.methods.comparePassword = async function (enteredPassword) {
     return bcrypt.compare(enteredPassword, this.password);
 };
 
-// Hide password from returned user data
+// ========================================
+// HIDE PASSWORD FROM RESPONSE
+// ========================================
+
 userSchema.set("toJSON", {
     transform: function (doc, ret) {
         delete ret.password;
@@ -90,7 +203,10 @@ userSchema.set("toJSON", {
     },
 });
 
-// Create User Model
+// ========================================
+// CREATE USER MODEL
+// ========================================
+
 const User = mongoose.model("User", userSchema);
 
 export default User;

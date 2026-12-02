@@ -1,4 +1,5 @@
 import User from "../models/User.js";
+import TokenBlacklist from "../models/TokenBlacklist.js";
 import jwt from "jsonwebtoken";
 
 // =============================
@@ -6,9 +7,17 @@ import jwt from "jsonwebtoken";
 // =============================
 export const registerUser = async (req, res) => {
     try {
-        const { fullName, email, password, phone } = req.body;
+        const {
+            fullName,
+            email,
+            password,
+            phone,
+            address,
+            nationality,
+            gdprConsent,
+            dataProcessingPurposes,
+        } = req.body;
 
-        // Check required fields
         if (!fullName || !email || !password) {
             return res.status(400).json({
                 success: false,
@@ -16,7 +25,6 @@ export const registerUser = async (req, res) => {
             });
         }
 
-        // Password validation
         if (password.length < 8) {
             return res.status(400).json({
                 success: false,
@@ -24,7 +32,6 @@ export const registerUser = async (req, res) => {
             });
         }
 
-        // Check existing user
         const existingUser = await User.findOne({
             email: email.toLowerCase().trim(),
         });
@@ -36,16 +43,19 @@ export const registerUser = async (req, res) => {
             });
         }
 
-        // Create user
         const user = await User.create({
             fullName,
             email,
             password,
             phone,
+            address: address || "",
+            nationality: nationality || "",
             role: "guest",
+            gdprConsent: Boolean(gdprConsent),
+            consentUpdatedAt: gdprConsent ? new Date() : null,
+            ...(dataProcessingPurposes && { dataProcessingPurposes }),
         });
 
-        // Success response
         res.status(201).json({
             success: true,
             message: "Account registered successfully!",
@@ -53,7 +63,6 @@ export const registerUser = async (req, res) => {
                 user,
             },
         });
-
     } catch (error) {
         console.error("Register Error:", error.message);
 
@@ -64,7 +73,6 @@ export const registerUser = async (req, res) => {
     }
 };
 
-
 // =============================
 // LOGIN USER
 // =============================
@@ -72,7 +80,6 @@ export const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        // Check required fields
         if (!email || !password) {
             return res.status(400).json({
                 success: false,
@@ -80,7 +87,6 @@ export const loginUser = async (req, res) => {
             });
         }
 
-        // Find user
         const user = await User.findOne({
             email: email.toLowerCase().trim(),
         }).select("+password");
@@ -92,7 +98,6 @@ export const loginUser = async (req, res) => {
             });
         }
 
-        // Check password
         const isPasswordCorrect = await user.comparePassword(password);
 
         if (!isPasswordCorrect) {
@@ -102,7 +107,6 @@ export const loginUser = async (req, res) => {
             });
         }
 
-        // Check account status
         if (user.status !== "active") {
             return res.status(403).json({
                 success: false,
@@ -110,11 +114,11 @@ export const loginUser = async (req, res) => {
             });
         }
 
-        // Generate JWT token
         const token = jwt.sign(
             {
                 id: user._id,
                 role: user.role,
+                tokenVersion: user.tokenVersion || 0,
             },
             process.env.JWT_SECRET,
             {
@@ -122,14 +126,18 @@ export const loginUser = async (req, res) => {
             }
         );
 
-        // Update last login
         user.lastLogin = new Date();
         await user.save();
 
-        // Remove password from response
         const userData = user.toJSON();
 
-        // Success response
+        res.cookie("token", token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 24 * 60 * 60 * 1000,
+        });
+
         res.status(200).json({
             success: true,
             message: "Login successful!",
@@ -138,13 +146,84 @@ export const loginUser = async (req, res) => {
                 user: userData,
             },
         });
-
     } catch (error) {
         console.error("Login Error:", error.message);
 
         res.status(500).json({
             success: false,
             message: "Login failed.",
+        });
+    }
+};
+
+// =============================
+// LOGOUT USER
+// =============================
+export const logoutUser = async (req, res) => {
+    try {
+        const token = req.token;
+
+        if (token) {
+            const decoded = jwt.decode(token);
+            const expiresAt = decoded?.exp
+                ? new Date(decoded.exp * 1000)
+                : new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+            await TokenBlacklist.updateOne(
+                { token },
+                {
+                    $setOnInsert: {
+                        token,
+                        user: req.user?.id || null,
+                        expiresAt,
+                    },
+                },
+                { upsert: true }
+            );
+        }
+
+        res.clearCookie("token", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+        });
+
+        res.status(200).json({
+            success: true,
+            message: "Logged out successfully!",
+        });
+    } catch (error) {
+        console.error("Logout Error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Logout failed.",
+        });
+    }
+};
+
+// =============================
+// GET CURRENT LOGGED-IN USER
+// =============================
+export const getCurrentUser = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found.",
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: { user },
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
         });
     }
 };

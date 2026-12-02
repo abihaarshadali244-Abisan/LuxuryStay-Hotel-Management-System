@@ -14,7 +14,8 @@ import {
 } from "../controllers/maintenanceController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
-import adminMiddleware from "../middleware/adminMiddleware.js";
+import adminMiddleware, { authorizeRoles } from "../middleware/adminMiddleware.js";
+import { validateObjectId } from "../middleware/validateMiddleware.js";
 
 const router = express.Router();
 
@@ -25,15 +26,21 @@ router.post("/", authMiddleware, createMaintenance);
 router.get("/", authMiddleware, getAllMaintenance);
 
 // View one maintenance request
-router.get("/:id", authMiddleware, getMaintenanceById);
+router.get("/:id", authMiddleware, validateObjectId(), getMaintenanceById);
 
-// Only admin can assign tasks
-router.put("/:id/assign", authMiddleware, adminMiddleware, assignMaintenance);
+// Admin or Manager can assign tasks
+router.put(
+    "/:id/assign",
+    authMiddleware,
+    authorizeRoles("admin", "manager"),
+    validateObjectId(),
+    assignMaintenance
+);
 
 // Admin, manager or assigned staff can update status
-router.put("/:id/status", authMiddleware, updateMaintenanceStatus);
+router.put("/:id/status", authMiddleware, validateObjectId(), updateMaintenanceStatus);
 
 // Only admin can delete requests
-router.delete("/:id", authMiddleware, adminMiddleware, deleteMaintenance);
+router.delete("/:id", authMiddleware, adminMiddleware, validateObjectId(), deleteMaintenance);
 
 export default router;

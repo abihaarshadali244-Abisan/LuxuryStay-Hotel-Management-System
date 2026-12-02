@@ -79,11 +79,31 @@ const bookingSchema = new mongoose.Schema(
             type: String,
             default: "",
         },
+
+        checkedInAt: {
+            type: Date,
+            default: null,
+        },
+
+        checkedOutAt: {
+            type: Date,
+            default: null,
+        },
+
+        createdBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+        },
     },
     {
         timestamps: true,
     }
 );
+
+bookingSchema.index({ guest: 1, createdAt: -1 });
+bookingSchema.index({ room: 1, bookingStatus: 1, checkInDate: 1, checkOutDate: 1 });
+bookingSchema.index({ bookingStatus: 1, paymentStatus: 1 });
 
 // Create Booking Model
 const Booking = mongoose.model("Booking", bookingSchema);

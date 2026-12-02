@@ -1,26 +1,32 @@
 // ========================================
-// LUXURYSTAY - ADMIN MIDDLEWARE
+// LUXURYSTAY - ROLE AUTHORIZATION MIDDLEWARE
 // ========================================
 
-const adminMiddleware = (req, res, next) => {
-    // Check if user is logged in
-    if (!req.user) {
-        return res.status(401).json({
-            success: false,
-            message: "Please login first.",
-        });
-    }
+/**
+ * Middleware factory restricting access to specific user roles.
+ * @param  {...string} roles Allowed roles (e.g. "admin", "manager", "receptionist", "staff")
+ */
+export const authorizeRoles = (...roles) => {
+    return (req, res, next) => {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Please login first.",
+            });
+        }
 
-    // Check if user is admin
-    if (req.user.role !== "admin") {
-        return res.status(403).json({
-            success: false,
-            message: "Access denied. Admin privileges required.",
-        });
-    }
+        if (!roles.includes(req.user.role)) {
+            return res.status(403).json({
+                success: false,
+                message: `Access denied. Required role: ${roles.join(", ")}.`,
+            });
+        }
 
-    // Admin is allowed
-    next();
+        next();
+    };
 };
+
+// Backwards-compatible Admin-only middleware
+const adminMiddleware = authorizeRoles("admin");
 
 export default adminMiddleware;

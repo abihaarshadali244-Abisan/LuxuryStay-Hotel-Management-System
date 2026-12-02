@@ -13,15 +13,16 @@ import {
 } from "../controllers/notificationController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
-import adminMiddleware from "../middleware/adminMiddleware.js";
+import { authorizeRoles } from "../middleware/adminMiddleware.js";
+import { validateObjectId } from "../middleware/validateMiddleware.js";
 
 const router = express.Router();
 
 // All notification routes require login
 router.use(authMiddleware);
 
-// Admin creates notification
-router.post("/", adminMiddleware, createNotification);
+// Admin or Manager creates notification
+router.post("/", authorizeRoles("admin", "manager"), createNotification);
 
 // Get my notifications
 router.get("/", getMyNotifications);
@@ -30,9 +31,9 @@ router.get("/", getMyNotifications);
 router.put("/read-all", markAllNotificationsAsRead);
 
 // Mark one notification as read
-router.put("/:id/read", markNotificationAsRead);
+router.put("/:id/read", validateObjectId(), markNotificationAsRead);
 
 // Delete my notification
-router.delete("/:id", deleteNotification);
+router.delete("/:id", validateObjectId(), deleteNotification);
 
 export default router;

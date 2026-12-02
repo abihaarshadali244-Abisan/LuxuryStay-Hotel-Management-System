@@ -3,6 +3,10 @@
 // ========================================
 
 import Setting from "../models/setting.js";
+import {
+    createDatabaseBackup,
+    listDatabaseBackups,
+} from "../scripts/backup.js";
 
 // ========================================
 // GET HOTEL SETTINGS
@@ -12,7 +16,6 @@ export const getSettings = async (req, res) => {
     try {
         let settings = await Setting.findOne();
 
-        // Agar settings pehle create nahi hui
         if (!settings) {
             settings = await Setting.create({});
         }
@@ -21,7 +24,6 @@ export const getSettings = async (req, res) => {
             success: true,
             settings,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -30,7 +32,6 @@ export const getSettings = async (req, res) => {
         });
     }
 };
-
 
 // ========================================
 // UPDATE HOTEL SETTINGS (ADMIN)
@@ -56,7 +57,6 @@ export const updateSettings = async (req, res) => {
 
         const updateData = {};
 
-        // Sirf allowed fields update hongi
         allowedFields.forEach((field) => {
             if (req.body[field] !== undefined) {
                 updateData[field] = req.body[field];
@@ -70,7 +70,6 @@ export const updateSettings = async (req, res) => {
             });
         }
 
-        // Updated by admin
         updateData.updatedBy = req.user?._id || req.user?.id || null;
 
         let settings = await Setting.findOne();
@@ -93,11 +92,56 @@ export const updateSettings = async (req, res) => {
             message: "Hotel settings updated successfully!",
             settings,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
             message: "Failed to update hotel settings!",
+            error: error.message,
+        });
+    }
+};
+
+// ========================================
+// TRIGGER DATABASE BACKUP (ADMIN)
+// ========================================
+
+export const triggerBackup = async (req, res) => {
+    try {
+        const backup = await createDatabaseBackup();
+        res.status(201).json({
+            success: true,
+            message: "Database backup completed successfully!",
+            backup: {
+                fileName: backup.fileName,
+                collectionsCount: backup.collectionsCount,
+                createdAt: backup.createdAt,
+            },
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Failed to create database backup!",
+            error: error.message,
+        });
+    }
+};
+
+// ========================================
+// LIST DATABASE BACKUPS (ADMIN)
+// ========================================
+
+export const getBackups = async (req, res) => {
+    try {
+        const backups = listDatabaseBackups();
+        res.status(200).json({
+            success: true,
+            totalBackups: backups.length,
+            backups,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Failed to list database backups!",
             error: error.message,
         });
     }

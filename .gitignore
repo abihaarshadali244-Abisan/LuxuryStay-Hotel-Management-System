@@ -7,3 +7,6 @@ server/.env
 !.env.example
 
 npm-debug.log*
+server/backups/
+server/*.pdf
+server/logs/

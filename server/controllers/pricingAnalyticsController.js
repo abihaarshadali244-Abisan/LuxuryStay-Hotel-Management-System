@@ -1,12 +1,10 @@
-
 import Room from "../models/Room.js";
 import Booking from "../models/Booking.js";
 import Payment from "../models/Payment.js";
 
-// Pricing Analytics Report
+// Pricing Analytics & Optimization Report
 export const getPricingAnalytics = async (req, res) => {
     try {
-        // Overall room pricing statistics
         const pricingSummary = await Room.aggregate([
             {
                 $group: {
@@ -20,12 +18,14 @@ export const getPricingAnalytics = async (req, res) => {
             },
         ]);
 
-        // Room type wise pricing
         const roomTypePricing = await Room.aggregate([
             {
                 $group: {
                     _id: "$roomType",
                     totalRooms: { $sum: 1 },
+                    occupiedRooms: {
+                        $sum: { $cond: [{ $eq: ["$status", "Occupied"] }, 1, 0] },
+                    },
                     averagePrice: { $avg: "$pricePerNight" },
                     minimumPrice: { $min: "$pricePerNight" },
                     maximumPrice: { $max: "$pricePerNight" },
@@ -34,12 +34,37 @@ export const getPricingAnalytics = async (req, res) => {
             { $sort: { averagePrice: -1 } },
         ]);
 
-        // Room wise pricing details
+        // Occupancy-based dynamic pricing recommendations per room type
+        const pricingRecommendations = roomTypePricing.map((item) => {
+            const occupancyRate =
+                item.totalRooms > 0
+                    ? Number(((item.occupiedRooms / item.totalRooms) * 100).toFixed(2))
+                    : 0;
+
+            let multiplier = 1.0;
+            let strategy = "Maintain current rate (balanced demand)";
+
+            if (occupancyRate >= 80) {
+                multiplier = 1.15;
+                strategy = "Increase rate by 15% (high demand)";
+            } else if (occupancyRate <= 30 && item.totalRooms > 0) {
+                multiplier = 0.9;
+                strategy = "Apply 10% promotional discount (low occupancy)";
+            }
+
+            return {
+                roomType: item._id,
+                currentAveragePrice: Math.round(item.averagePrice),
+                occupancyRate,
+                suggestedRate: Math.round(item.averagePrice * multiplier),
+                strategy,
+            };
+        });
+
         const roomPricing = await Room.find()
             .select("roomNumber roomType pricePerNight status")
             .sort({ pricePerNight: -1 });
 
-        // Booking revenue analysis
         const bookingAnalytics = await Booking.aggregate([
             {
                 $match: {
@@ -56,7 +81,6 @@ export const getPricingAnalytics = async (req, res) => {
             },
         ]);
 
-        // Actual completed payments
         const paymentAnalytics = await Payment.aggregate([
             {
                 $match: {
@@ -84,6 +108,7 @@ export const getPricingAnalytics = async (req, res) => {
                     totalRoomValue: 0,
                 },
                 roomTypePricing,
+                pricingRecommendations,
                 roomPricing,
                 bookingAnalytics: bookingAnalytics[0] || {
                     totalBookings: 0,
@@ -96,7 +121,6 @@ export const getPricingAnalytics = async (req, res) => {
                 },
             },
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,

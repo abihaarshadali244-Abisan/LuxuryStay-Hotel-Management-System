@@ -39,6 +39,9 @@ const reviewSchema = new mongoose.Schema(
   }
 );
 
+reviewSchema.index({ room: 1, rating: -1 });
+reviewSchema.index({ user: 1, createdAt: -1 });
+
 const Review = mongoose.model("Review", reviewSchema);
 
 export default Review;

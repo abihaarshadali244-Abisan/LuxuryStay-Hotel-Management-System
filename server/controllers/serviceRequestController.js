@@ -5,6 +5,9 @@
 import ServiceRequest from "../models/ServiceRequest.js";
 import Booking from "../models/Booking.js";
 import Service from "../models/Service.js";
+import { notifyRoles, notifyUser } from "../utils/notificationHelper.js";
+
+const STAFF_ROLES = ["admin", "manager", "receptionist", "staff"];
 
 // ========================================
 // CREATE SERVICE REQUEST (GUEST)
@@ -30,15 +33,20 @@ export const createServiceRequest = async (req, res) => {
             });
         }
 
-        if (booking.guest.toString() !== req.user.id) {
+        if (
+            !STAFF_ROLES.includes(req.user.role) &&
+            booking.guest.toString() !== req.user.id
+        ) {
             return res.status(403).json({
                 success: false,
                 message: "You can only request services for your own booking.",
             });
         }
 
-        if (booking.bookingStatus !== "Confirmed" &&
-            booking.bookingStatus !== "Checked-In") {
+        if (
+            booking.bookingStatus !== "Confirmed" &&
+            booking.bookingStatus !== "Checked-In"
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Services can only be requested for confirmed or checked-in bookings.",
@@ -73,7 +81,7 @@ export const createServiceRequest = async (req, res) => {
         const totalPrice = service.price * requestedQuantity;
 
         const serviceRequest = await ServiceRequest.create({
-            guest: req.user.id,
+            guest: booking.guest,
             booking: booking._id,
             room: booking.room,
             service: service._id,
@@ -82,13 +90,21 @@ export const createServiceRequest = async (req, res) => {
             specialInstructions,
         });
 
-        const populatedRequest = await ServiceRequest.findById(
-            serviceRequest._id
-        )
+        await notifyRoles({
+            roles: ["admin", "manager", "receptionist", "staff"],
+            title: "New Guest Service Request",
+            message: `${service.serviceName} (x${requestedQuantity}) requested for Booking #${booking._id}.`,
+            type: "ServiceRequest",
+            relatedModel: "ServiceRequest",
+            relatedId: serviceRequest._id,
+            createdBy: req.user.id,
+        });
+
+        const populatedRequest = await ServiceRequest.findById(serviceRequest._id)
             .populate("guest", "fullName email")
             .populate("booking")
             .populate("room", "roomNumber roomType")
-            .populate("service", "name category price")
+            .populate("service", "serviceName category price")
             .populate("assignedStaff");
 
         res.status(201).json({
@@ -96,7 +112,6 @@ export const createServiceRequest = async (req, res) => {
             message: "Service request created successfully!",
             serviceRequest: populatedRequest,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -111,17 +126,19 @@ export const createServiceRequest = async (req, res) => {
 
 export const getAllServiceRequests = async (req, res) => {
     try {
-        let filter = {};
+        const filter = {};
 
-        if (req.user.role !== "admin" && req.user.role !== "manager") {
+        if (!STAFF_ROLES.includes(req.user.role)) {
             filter.guest = req.user.id;
         }
+        if (req.query.status) filter.status = req.query.status;
+        if (req.query.booking) filter.booking = req.query.booking;
 
         const requests = await ServiceRequest.find(filter)
             .populate("guest", "fullName email")
             .populate("booking")
             .populate("room", "roomNumber roomType")
-            .populate("service", "name category price")
+            .populate("service", "serviceName category price")
             .populate("assignedStaff")
             .sort({ createdAt: -1 });
 
@@ -130,7 +147,6 @@ export const getAllServiceRequests = async (req, res) => {
             totalRequests: requests.length,
             serviceRequests: requests,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -149,7 +165,7 @@ export const getServiceRequestById = async (req, res) => {
             .populate("guest", "fullName email")
             .populate("booking")
             .populate("room", "roomNumber roomType")
-            .populate("service", "name category price")
+            .populate("service", "serviceName category price")
             .populate("assignedStaff");
 
         if (!request) {
@@ -160,8 +176,7 @@ export const getServiceRequestById = async (req, res) => {
         }
 
         if (
-            req.user.role !== "admin" &&
-            req.user.role !== "manager" &&
+            !STAFF_ROLES.includes(req.user.role) &&
             request.guest._id.toString() !== req.user.id
         ) {
             return res.status(403).json({
@@ -174,7 +189,6 @@ export const getServiceRequestById = async (req, res) => {
             success: true,
             serviceRequest: request,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -184,7 +198,7 @@ export const getServiceRequestById = async (req, res) => {
 };
 
 // ========================================
-// UPDATE SERVICE REQUEST STATUS (ADMIN)
+// UPDATE SERVICE REQUEST STATUS (STAFF / ADMIN)
 // ========================================
 
 export const updateServiceRequestStatus = async (req, res) => {
@@ -239,11 +253,21 @@ export const updateServiceRequestStatus = async (req, res) => {
 
         await request.save();
 
+        await notifyUser({
+            recipient: request.guest,
+            title: "Service Request Update",
+            message: `Your service request #${request._id} status is now ${status}.`,
+            type: "ServiceRequest",
+            relatedModel: "ServiceRequest",
+            relatedId: request._id,
+            createdBy: req.user.id,
+        });
+
         const updatedRequest = await ServiceRequest.findById(request._id)
             .populate("guest", "fullName email")
             .populate("booking")
             .populate("room", "roomNumber roomType")
-            .populate("service", "name category price")
+            .populate("service", "serviceName category price")
             .populate("assignedStaff");
 
         res.status(200).json({
@@ -251,7 +275,6 @@ export const updateServiceRequestStatus = async (req, res) => {
             message: "Service request updated successfully!",
             serviceRequest: updatedRequest,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -275,7 +298,10 @@ export const cancelServiceRequest = async (req, res) => {
             });
         }
 
-        if (request.guest.toString() !== req.user.id) {
+        if (
+            !STAFF_ROLES.includes(req.user.role) &&
+            request.guest.toString() !== req.user.id
+        ) {
             return res.status(403).json({
                 success: false,
                 message: "You can only cancel your own service requests.",
@@ -305,7 +331,6 @@ export const cancelServiceRequest = async (req, res) => {
             message: "Service request cancelled successfully!",
             serviceRequest: request,
         });
-
     } catch (error) {
         res.status(500).json({
             success: false,

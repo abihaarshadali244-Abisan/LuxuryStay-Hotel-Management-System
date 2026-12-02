@@ -1,4 +1,3 @@
-
 import Booking from "../models/Booking.js";
 import Payment from "../models/Payment.js";
 import Room from "../models/Room.js";
@@ -10,15 +9,40 @@ import Housekeeping from "../models/Housekeeping.js";
 import Maintenance from "../models/Maintenance.js";
 
 // ========================================
-// LUXURYSTAY - DETAILED REPORTS
+// LUXURYSTAY - DETAILED CUSTOMIZABLE REPORTS
 // ========================================
+
+/**
+ * Helper to build an optional MongoDB date-range filter from query params.
+ */
+const buildDateRangeFilter = (query, field = "createdAt") => {
+    const { startDate, endDate } = query || {};
+    if (!startDate && !endDate) return {};
+
+    const range = {};
+    if (startDate) {
+        const start = new Date(startDate);
+        if (!isNaN(start.getTime())) range.$gte = start;
+    }
+    if (endDate) {
+        const end = new Date(endDate);
+        if (!isNaN(end.getTime())) {
+            end.setHours(23, 59, 59, 999);
+            range.$lte = end;
+        }
+    }
+
+    return Object.keys(range).length > 0 ? { [field]: range } : {};
+};
 
 // 1. BOOKING REPORT
 export const getBookingReport = async (req, res) => {
     try {
-        const totalBookings = await Booking.countDocuments();
+        const dateFilter = buildDateRangeFilter(req.query, "createdAt");
+        const totalBookings = await Booking.countDocuments(dateFilter);
 
         const statusReport = await Booking.aggregate([
+            ...(Object.keys(dateFilter).length ? [{ $match: dateFilter }] : []),
             {
                 $group: {
                     _id: "$bookingStatus",
@@ -28,6 +52,7 @@ export const getBookingReport = async (req, res) => {
         ]);
 
         const monthlyBookings = await Booking.aggregate([
+            ...(Object.keys(dateFilter).length ? [{ $match: dateFilter }] : []),
             {
                 $group: {
                     _id: {
@@ -53,10 +78,11 @@ export const getBookingReport = async (req, res) => {
 // 2. REVENUE REPORT
 export const getRevenueReport = async (req, res) => {
     try {
+        const dateFilter = buildDateRangeFilter(req.query, "paymentDate");
+        const matchStage = { paymentStatus: "Completed", ...dateFilter };
+
         const revenue = await Payment.aggregate([
-            {
-                $match: { paymentStatus: "Completed" },
-            },
+            { $match: matchStage },
             {
                 $group: {
                     _id: null,
@@ -68,9 +94,7 @@ export const getRevenueReport = async (req, res) => {
         ]);
 
         const monthlyRevenue = await Payment.aggregate([
-            {
-                $match: { paymentStatus: "Completed" },
-            },
+            { $match: matchStage },
             {
                 $group: {
                     _id: {
@@ -85,9 +109,7 @@ export const getRevenueReport = async (req, res) => {
         ]);
 
         const paymentMethods = await Payment.aggregate([
-            {
-                $match: { paymentStatus: "Completed" },
-            },
+            { $match: matchStage },
             {
                 $group: {
                     _id: "$paymentMethod",
@@ -133,9 +155,10 @@ export const getOccupancyReport = async (req, res) => {
             status: "Occupied",
         });
 
-        const occupancyRate = totalRooms > 0
-            ? Number(((occupiedRooms / totalRooms) * 100).toFixed(2))
-            : 0;
+        const occupancyRate =
+            totalRooms > 0
+                ? Number(((occupiedRooms / totalRooms) * 100).toFixed(2))
+                : 0;
 
         const roomTypeReport = await Room.aggregate([
             {
@@ -166,10 +189,13 @@ export const getOccupancyReport = async (req, res) => {
 // 4. GUEST REPORT
 export const getGuestReport = async (req, res) => {
     try {
-        const totalGuests = await User.countDocuments({ role: "guest" });
+        const dateFilter = buildDateRangeFilter(req.query, "createdAt");
+        const guestMatch = { role: "guest", ...dateFilter };
+
+        const totalGuests = await User.countDocuments(guestMatch);
 
         const guestStatusReport = await User.aggregate([
-            { $match: { role: "guest" } },
+            { $match: guestMatch },
             {
                 $group: {
                     _id: "$status",
@@ -179,7 +205,7 @@ export const getGuestReport = async (req, res) => {
         ]);
 
         const monthlyRegistrations = await User.aggregate([
-            { $match: { role: "guest" } },
+            { $match: guestMatch },
             {
                 $group: {
                     _id: {
@@ -205,7 +231,11 @@ export const getGuestReport = async (req, res) => {
 // 5. REVIEW AND FEEDBACK REPORT
 export const getReviewReport = async (req, res) => {
     try {
+        const dateFilter = buildDateRangeFilter(req.query, "createdAt");
+        const matchStage = Object.keys(dateFilter).length ? [{ $match: dateFilter }] : [];
+
         const summary = await Review.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: null,
@@ -216,6 +246,7 @@ export const getReviewReport = async (req, res) => {
         ]);
 
         const categoryReport = await Review.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$category",
@@ -226,6 +257,7 @@ export const getReviewReport = async (req, res) => {
         ]);
 
         const ratingDistribution = await Review.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$rating",
@@ -235,7 +267,7 @@ export const getReviewReport = async (req, res) => {
             { $sort: { _id: 1 } },
         ]);
 
-        const recentReviews = await Review.find()
+        const recentReviews = await Review.find(dateFilter)
             .populate("user", "fullName")
             .populate("room", "roomNumber roomType")
             .sort({ createdAt: -1 })
@@ -262,10 +294,14 @@ export const getReviewReport = async (req, res) => {
 // 6. SERVICE REPORT
 export const getServiceReport = async (req, res) => {
     try {
+        const dateFilter = buildDateRangeFilter(req.query, "createdAt");
+        const matchStage = Object.keys(dateFilter).length ? [{ $match: dateFilter }] : [];
+
         const totalServices = await Service.countDocuments();
-        const totalRequests = await ServiceRequest.countDocuments();
+        const totalRequests = await ServiceRequest.countDocuments(dateFilter);
 
         const requestStatusReport = await ServiceRequest.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$status",
@@ -275,6 +311,7 @@ export const getServiceReport = async (req, res) => {
         ]);
 
         const servicePerformance = await ServiceRequest.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$service",
@@ -307,6 +344,7 @@ export const getServiceReport = async (req, res) => {
 
         const completedRequests = await ServiceRequest.countDocuments({
             status: "Completed",
+            ...dateFilter,
         });
 
         res.status(200).json({
@@ -328,9 +366,13 @@ export const getServiceReport = async (req, res) => {
 // 7. HOUSEKEEPING REPORT
 export const getHousekeepingReport = async (req, res) => {
     try {
-        const totalTasks = await Housekeeping.countDocuments();
+        const dateFilter = buildDateRangeFilter(req.query, "createdAt");
+        const matchStage = Object.keys(dateFilter).length ? [{ $match: dateFilter }] : [];
+
+        const totalTasks = await Housekeeping.countDocuments(dateFilter);
 
         const statusReport = await Housekeeping.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$status",
@@ -340,6 +382,7 @@ export const getHousekeepingReport = async (req, res) => {
         ]);
 
         const taskTypeReport = await Housekeeping.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$taskType",
@@ -349,6 +392,7 @@ export const getHousekeepingReport = async (req, res) => {
         ]);
 
         const priorityReport = await Housekeeping.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$priority",
@@ -370,9 +414,13 @@ export const getHousekeepingReport = async (req, res) => {
 // 8. MAINTENANCE REPORT
 export const getMaintenanceReport = async (req, res) => {
     try {
-        const totalRequests = await Maintenance.countDocuments();
+        const dateFilter = buildDateRangeFilter(req.query, "createdAt");
+        const matchStage = Object.keys(dateFilter).length ? [{ $match: dateFilter }] : [];
+
+        const totalRequests = await Maintenance.countDocuments(dateFilter);
 
         const statusReport = await Maintenance.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$status",
@@ -382,6 +430,7 @@ export const getMaintenanceReport = async (req, res) => {
         ]);
 
         const priorityReport = await Maintenance.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$priority",
@@ -391,6 +440,7 @@ export const getMaintenanceReport = async (req, res) => {
         ]);
 
         const categoryReport = await Maintenance.aggregate([
+            ...matchStage,
             {
                 $group: {
                     _id: "$category",

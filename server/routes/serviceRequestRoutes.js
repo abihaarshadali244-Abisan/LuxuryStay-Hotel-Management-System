@@ -13,23 +13,30 @@ import {
 } from "../controllers/serviceRequestController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
-import adminMiddleware from "../middleware/adminMiddleware.js";
+import { authorizeRoles } from "../middleware/adminMiddleware.js";
+import { validateObjectId } from "../middleware/validateMiddleware.js";
 
 const router = express.Router();
 
 // Guest creates a service request
 router.post("/", authMiddleware, createServiceRequest);
 
-// Guest sees own requests | Admin sees all
+// Guest sees own requests | Staff sees all
 router.get("/", authMiddleware, getAllServiceRequests);
 
 // Get single request
-router.get("/:id", authMiddleware, getServiceRequestById);
+router.get("/:id", authMiddleware, validateObjectId(), getServiceRequestById);
 
-// Admin updates status / staff assignment
-router.put("/:id/status", authMiddleware, adminMiddleware, updateServiceRequestStatus);
+// Staff updates status / staff assignment
+router.put(
+    "/:id/status",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist", "staff"),
+    validateObjectId(),
+    updateServiceRequestStatus
+);
 
 // Guest cancels own request
-router.put("/:id/cancel", authMiddleware, cancelServiceRequest);
+router.put("/:id/cancel", authMiddleware, validateObjectId(), cancelServiceRequest);
 
 export default router;

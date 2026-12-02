@@ -49,7 +49,7 @@ const roomSchema = new mongoose.Schema(
 
         status: {
             type: String,
-            enum: ["Available", "Occupied", "Reserved", "Maintenance"],
+            enum: ["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"],
             default: "Available",
         },
     },
@@ -57,6 +57,9 @@ const roomSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+roomSchema.index({ status: 1, roomType: 1 });
+roomSchema.index({ pricePerNight: 1 });
 
 const Room = mongoose.model("Room", roomSchema);
 

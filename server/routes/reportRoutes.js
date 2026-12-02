@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -13,28 +12,15 @@ import {
 } from "../controllers/reportController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
+import { authorizeRoles } from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-// Only Admin and Manager can access reports
-const authorizeRoles = (...roles) => {
-    return (req, res, next) => {
-        if (!req.user || !roles.includes(req.user.role)) {
-            return res.status(403).json({
-                success: false,
-                message: "Access denied. You are not authorized.",
-            });
-        }
-
-        next();
-    };
-};
-
-// Authentication and authorization
+// Authentication and authorization (Admin and Manager only)
 router.use(authMiddleware);
 router.use(authorizeRoles("admin", "manager"));
 
-// Report Routes
+// Report Routes (support optional ?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD)
 router.get("/bookings", getBookingReport);
 router.get("/revenue", getRevenueReport);
 router.get("/occupancy", getOccupancyReport);

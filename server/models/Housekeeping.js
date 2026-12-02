@@ -52,6 +52,9 @@ const housekeepingSchema = new mongoose.Schema(
   }
 );
 
+housekeepingSchema.index({ room: 1, status: 1 });
+housekeepingSchema.index({ assignedStaff: 1, status: 1 });
+
 const Housekeeping = mongoose.model(
   "Housekeeping",
   housekeepingSchema
