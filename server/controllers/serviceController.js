@@ -72,7 +72,7 @@ export const updateService = async (req, res) => {
         const service = await Service.findByIdAndUpdate(
             req.params.id,
             req.body,
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!service) {

@@ -11,7 +11,7 @@ const promoteAdmin = async () => {
         const user = await User.findOneAndUpdate(
             { email: "admin2@gmail.com" },
             { role: "admin" },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         if (!user) {
