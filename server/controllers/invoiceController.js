@@ -1,10 +1,8 @@
 import Invoice from "../models/Invoice.js";
 import Booking from "../models/Booking.js";
-import ServiceRequest from "../models/ServiceRequest.js";
-import Setting from "../models/setting.js";
 import Payment from "../models/Payment.js";
 import { sendInvoiceEmail } from "../utils/emailService.js";
-import { notifyUser } from "../utils/notificationHelper.js";
+import { generateInvoiceForBooking } from "../utils/invoiceHelper.js";
 import PDFDocument from "pdfkit";
 
 const BILLING_STAFF_ROLES = ["admin", "manager", "receptionist"];
@@ -56,36 +54,6 @@ export const createInvoice = async (req, res) => {
             });
         }
 
-        const existingInvoice = await Invoice.findOne({
-            booking: bookingId,
-            status: { $ne: "Cancelled" },
-        });
-
-        if (existingInvoice) {
-            return res.status(409).json({
-                success: false,
-                message: "Invoice already exists for this booking.",
-            });
-        }
-
-        // Auto-aggregate service requests for this booking if serviceCharges not explicitly passed
-        let resolvedServiceCharges = 0;
-        let serviceItems = [];
-
-        const serviceRequests = await ServiceRequest.find({
-            booking: booking._id,
-            status: { $in: ["Approved", "In Progress", "Completed"] },
-        }).populate("service", "serviceName price");
-
-        if (serviceRequests.length > 0) {
-            serviceItems = serviceRequests.map((item) => ({
-                serviceName: item.service?.serviceName || "Hotel Service",
-                quantity: item.quantity || 1,
-                unitPrice: item.service?.price || item.totalPrice,
-                totalPrice: item.totalPrice,
-            }));
-        }
-
         if (serviceCharges !== undefined) {
             if (!Number.isFinite(Number(serviceCharges)) || Number(serviceCharges) < 0) {
                 return res.status(400).json({
@@ -93,16 +61,8 @@ export const createInvoice = async (req, res) => {
                     message: "Invalid service charges.",
                 });
             }
-            resolvedServiceCharges = Number(serviceCharges);
-        } else {
-            resolvedServiceCharges = serviceItems.reduce(
-                (sum, item) => sum + item.totalPrice,
-                0
-            );
         }
 
-        // Auto-resolve taxRate from Setting if omitted
-        let resolvedTaxRate = 0;
         if (taxRate !== undefined) {
             if (
                 !Number.isFinite(Number(taxRate)) ||
@@ -114,78 +74,29 @@ export const createInvoice = async (req, res) => {
                     message: "Invalid tax rate.",
                 });
             }
-            resolvedTaxRate = Number(taxRate);
-        } else {
-            const settings = await Setting.findOne().lean();
-            resolvedTaxRate = settings?.taxRate ?? 0;
         }
 
-        const roomCharges = Number(booking.totalPrice);
-        const additional = Number(additionalCharges);
-
-        const subtotal = Number((roomCharges + resolvedServiceCharges + additional).toFixed(2));
-        const taxAmount = Number(((subtotal * resolvedTaxRate) / 100).toFixed(2));
-        const totalAmount = Number((subtotal + taxAmount).toFixed(2));
-
-        // Account for any already completed payments on this booking
-        const completedPayments = await Payment.aggregate([
-            {
-                $match: {
-                    booking: booking._id,
-                    paymentStatus: "Completed",
-                },
-            },
-            {
-                $group: {
-                    _id: null,
-                    totalPaid: { $sum: "$amount" },
-                },
-            },
-        ]);
-
-        const alreadyPaid = completedPayments[0]?.totalPaid || 0;
-        const amountPaid = Number(Math.min(alreadyPaid, totalAmount).toFixed(2));
-        const balanceDue = Number(Math.max(0, totalAmount - amountPaid).toFixed(2));
-        const paymentStatus =
-            balanceDue === 0 ? "Paid" : amountPaid > 0 ? "Partially Paid" : "Unpaid";
-
-        const invoiceNumber = `INV-${Date.now()}`;
-
-        const invoice = await Invoice.create({
-            invoiceNumber,
-            booking: booking._id,
-            guest: booking.guest,
-            room: booking.room,
-            roomCharges,
-            serviceCharges: resolvedServiceCharges,
-            serviceItems,
-            additionalCharges: additional,
-            subtotal,
-            taxRate: resolvedTaxRate,
-            taxAmount,
-            totalAmount,
-            amountPaid,
-            balanceDue,
-            paymentStatus,
-            status: "Issued",
-            dueDate: dueDate || null,
+        const { invoice, created } = await generateInvoiceForBooking({
+            booking,
+            serviceCharges,
+            additionalCharges,
+            taxRate,
+            dueDate,
             notes,
+            createdBy: req.user.id,
         });
+
+        if (!created) {
+            return res.status(409).json({
+                success: false,
+                message: "Invoice already exists for this booking.",
+            });
+        }
 
         const populatedInvoice = await Invoice.findById(invoice._id)
             .populate("guest", "fullName email")
             .populate("room", "roomNumber roomType")
             .populate("booking");
-
-        await notifyUser({
-            recipient: booking.guest,
-            title: "Invoice Issued",
-            message: `Invoice ${invoiceNumber} for Rs. ${totalAmount} has been issued.`,
-            type: "Payment",
-            relatedModel: "Invoice",
-            relatedId: invoice._id,
-            createdBy: req.user.id,
-        });
 
         return res.status(201).json({
             success: true,

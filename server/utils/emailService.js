@@ -76,3 +76,46 @@ export const sendInvoiceEmail = async (invoice) => {
 
     return transporter.sendMail(mailOptions);
 };
+
+// Send Booking Confirmation Email (no-op if SMTP is not configured)
+export const sendBookingConfirmationEmail = async ({
+    guest,
+    booking,
+    room,
+}) => {
+    const { EMAIL_HOST, EMAIL_USER, EMAIL_PASS } = process.env;
+    if (!EMAIL_HOST || !EMAIL_USER || !EMAIL_PASS || !guest?.email) {
+        return { skipped: true };
+    }
+
+    try {
+        const transporter = createTransporter();
+        const mailOptions = {
+            from: `"LuxuryStay Hotel" <${EMAIL_USER}>`,
+            to: guest.email,
+            subject: `LuxuryStay - Reservation Confirmation (${booking.confirmationCode || booking._id})`,
+            html: `
+                <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
+                    <h1 style="color: #b08d57;">LuxuryStay Hotel</h1>
+                    <h2>Reservation ${booking.bookingStatus}</h2>
+                    <p>Dear ${guest.fullName || "Valued Guest"},</p>
+                    <p>Thank you for choosing LuxuryStay Hospitality. Here are your reservation details:</p>
+                    <hr />
+                    <p><strong>Confirmation Code:</strong> ${booking.confirmationCode || booking._id}</p>
+                    <p><strong>Room:</strong> ${room?.roomNumber || "Assigned"} (${room?.roomType || "Room"})</p>
+                    <p><strong>Check-In:</strong> ${new Date(booking.checkInDate).toDateString()}</p>
+                    <p><strong>Check-Out:</strong> ${new Date(booking.checkOutDate).toDateString()}</p>
+                    <p><strong>Total Room Charge:</strong> Rs. ${booking.totalPrice}</p>
+                    <p><strong>Status:</strong> ${booking.bookingStatus}</p>
+                    <hr />
+                    <p>We look forward to hosting you!</p>
+                </div>
+            `,
+        };
+
+        return await transporter.sendMail(mailOptions);
+    } catch (error) {
+        console.error("Booking email error:", error.message);
+        return { skipped: false, error: error.message };
+    }
+};

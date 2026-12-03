@@ -1,9 +1,27 @@
 import Service from "../models/Service.js";
 
+const SERVICE_ALLOWED_FIELDS = [
+    "serviceName",
+    "category",
+    "description",
+    "price",
+    "availability",
+    "duration",
+    "image",
+];
+
+const pickFields = (source, fields) => {
+    const out = {};
+    fields.forEach((field) => {
+        if (source[field] !== undefined) out[field] = source[field];
+    });
+    return out;
+};
+
 // 1. CREATE SERVICE
 export const createService = async (req, res) => {
     try {
-        const service = await Service.create(req.body);
+        const service = await Service.create(pickFields(req.body, SERVICE_ALLOWED_FIELDS));
 
         res.status(201).json({
             success: true,
@@ -71,7 +89,7 @@ export const updateService = async (req, res) => {
     try {
         const service = await Service.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            { $set: pickFields(req.body, SERVICE_ALLOWED_FIELDS) },
             { returnDocument: "after", runValidators: true }
         );
 

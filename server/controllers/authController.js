@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import User from "../models/User.js";
 import TokenBlacklist from "../models/TokenBlacklist.js";
 import jwt from "jsonwebtoken";
@@ -123,6 +124,7 @@ export const loginUser = async (req, res) => {
             process.env.JWT_SECRET,
             {
                 expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+                jwtid: crypto.randomUUID(),
             }
         );
 

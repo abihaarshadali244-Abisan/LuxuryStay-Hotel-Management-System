@@ -1,9 +1,12 @@
+import crypto from "node:crypto";
 import Booking from "../models/Booking.js";
 import Room from "../models/Room.js";
 import User from "../models/User.js";
 import RoomKey from "../models/RoomKey.js";
 import Housekeeping from "../models/Housekeeping.js";
 import { notifyRoles, notifyUser } from "../utils/notificationHelper.js";
+import { generateInvoiceForBooking } from "../utils/invoiceHelper.js";
+import { sendBookingConfirmationEmail } from "../utils/emailService.js";
 
 const STAFF_ROLES = ["admin", "manager", "receptionist"];
 
@@ -124,11 +127,13 @@ export const createBooking = async (req, res) => {
             await selectedRoom.save();
         }
 
+        const guestRecord = await User.findById(bookingGuestId).select("fullName email").lean();
+
         await Promise.all([
             notifyRoles({
                 roles: ["admin", "manager", "receptionist"],
                 title: "New Room Booking",
-                message: `Booking #${booking._id} created for Room ${selectedRoom.roomNumber} (${nights} night(s)).`,
+                message: `Booking ${booking.confirmationCode} created for Room ${selectedRoom.roomNumber} (${nights} night(s)).`,
                 type: "Booking",
                 relatedModel: "Booking",
                 relatedId: booking._id,
@@ -137,17 +142,23 @@ export const createBooking = async (req, res) => {
             notifyUser({
                 recipient: bookingGuestId,
                 title: `Booking ${bookingStatus}`,
-                message: `Your reservation for Room ${selectedRoom.roomNumber} (${selectedRoom.roomType}) is ${bookingStatus}.`,
+                message: `Your reservation (${booking.confirmationCode}) for Room ${selectedRoom.roomNumber} (${selectedRoom.roomType}) is ${bookingStatus}.`,
                 type: "Booking",
                 relatedModel: "Booking",
                 relatedId: booking._id,
                 createdBy: req.user.id,
+            }),
+            sendBookingConfirmationEmail({
+                guest: guestRecord,
+                booking,
+                room: selectedRoom,
             }),
         ]);
 
         res.status(201).json({
             success: true,
             message: "Booking created successfully!",
+            confirmationCode: booking.confirmationCode,
             booking,
         });
     } catch (error) {
@@ -221,7 +232,7 @@ export const getBookingById = async (req, res) => {
         }
 
         const isStaff = STAFF_ROLES.includes(req.user.role);
-        const isOwner = booking.guest._id.toString() === req.user.id;
+        const isOwner = booking.guest?._id?.toString() === req.user.id;
 
         if (!isStaff && !isOwner) {
             return res.status(403).json({
@@ -518,12 +529,41 @@ export const checkInGuest = async (req, res) => {
             });
         }
 
-        const room = await Room.findById(booking.room);
+        const { keyNumber, keyType, issueKey = true, roomId, autoAllocate = false } =
+            req.body || {};
+
+        let room = await Room.findById(roomId || booking.room);
         if (!room) {
             return res.status(404).json({
                 success: false,
                 message: "Assigned room not found!",
             });
+        }
+
+        // Automated fallback room allocation if requested and current room is unavailable
+        if (
+            autoAllocate &&
+            !roomId &&
+            ["Maintenance", "Occupied", "Cleaning"].includes(room.status)
+        ) {
+            const totalGuests = (booking.adults || 1) + (booking.children || 0);
+            const conflictingIds = await Booking.distinct("room", {
+                _id: { $ne: booking._id },
+                bookingStatus: { $nin: ["Cancelled", "Checked-Out"] },
+                checkInDate: { $lt: booking.checkOutDate },
+                checkOutDate: { $gt: booking.checkInDate },
+            });
+
+            const replacementRoom = await Room.findOne({
+                _id: { $nin: conflictingIds },
+                roomType: room.roomType,
+                status: { $in: ["Available", "Reserved"] },
+                capacity: { $gte: totalGuests },
+            }).sort({ roomNumber: 1 });
+
+            if (replacementRoom) {
+                room = replacementRoom;
+            }
         }
 
         if (room.status === "Maintenance") {
@@ -540,6 +580,20 @@ export const checkInGuest = async (req, res) => {
             });
         }
 
+        // Update booking room if a different room was allocated at check-in
+        if (room._id.toString() !== booking.room.toString()) {
+            const oldRoom = await Room.findById(booking.room);
+            if (oldRoom && oldRoom.status === "Reserved") {
+                oldRoom.status = "Available";
+                await oldRoom.save();
+            }
+            const nights = Math.ceil(
+                (booking.checkOutDate - booking.checkInDate) / (1000 * 60 * 60 * 24)
+            );
+            booking.room = room._id;
+            booking.totalPrice = nights * room.pricePerNight;
+        }
+
         booking.bookingStatus = "Checked-In";
         booking.checkedInAt = new Date();
         await booking.save();
@@ -547,10 +601,9 @@ export const checkInGuest = async (req, res) => {
         room.status = "Occupied";
         await room.save();
 
-        // Optional automated key issuance on check-in
+        // Automated key issuance on check-in (unless explicitly disabled via issueKey: false)
         let issuedKey = null;
-        const { keyNumber, keyType, issueKey } = req.body || {};
-        if (keyNumber || issueKey) {
+        if (keyNumber || issueKey !== false) {
             const existingKey = await RoomKey.findOne({
                 booking: booking._id,
                 status: "Issued",
@@ -561,10 +614,16 @@ export const checkInGuest = async (req, res) => {
                     guest: booking.guest,
                     room: room._id,
                     keyNumber:
-                        keyNumber || `KEY-${room.roomNumber}-${Date.now().toString().slice(-4)}`,
+                        keyNumber ||
+                        `KEY-${room.roomNumber}-${crypto
+                            .randomBytes(3)
+                            .toString("hex")
+                            .toUpperCase()}`,
                     keyType: keyType || "Key Card",
                     issuedBy: req.user.id,
                 });
+            } else {
+                issuedKey = existingKey;
             }
         }
 
@@ -648,6 +707,13 @@ export const checkOutGuest = async (req, res) => {
             });
         }
 
+        // Automatically generate final invoice at checkout if none exists yet
+        const { invoice } = await generateInvoiceForBooking({
+            booking,
+            notes: `Auto-generated on check-out for Booking #${booking._id}`,
+            createdBy: req.user.id,
+        });
+
         await Promise.all([
             notifyRoles({
                 roles: ["admin", "manager", "staff"],
@@ -675,6 +741,7 @@ export const checkOutGuest = async (req, res) => {
             message: "Guest checked out successfully!",
             booking,
             roomStatus: room ? room.status : undefined,
+            invoice,
             ...(cleaningTask && { cleaningTask }),
         });
     } catch (error) {

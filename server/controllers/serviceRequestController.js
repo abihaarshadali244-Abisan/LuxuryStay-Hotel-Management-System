@@ -177,7 +177,7 @@ export const getServiceRequestById = async (req, res) => {
 
         if (
             !STAFF_ROLES.includes(req.user.role) &&
-            request.guest._id.toString() !== req.user.id
+            request.guest?._id?.toString() !== req.user.id
         ) {
             return res.status(403).json({
                 success: false,

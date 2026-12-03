@@ -2,12 +2,32 @@ import Room from "../models/Room.js";
 import Booking from "../models/Booking.js";
 import { notifyRoles } from "../utils/notificationHelper.js";
 
+const ROOM_ALLOWED_FIELDS = [
+    "roomNumber",
+    "roomType",
+    "pricePerNight",
+    "capacity",
+    "floor",
+    "description",
+    "amenities",
+    "images",
+    "status",
+];
+
+const pickFields = (source, fields) => {
+    const out = {};
+    fields.forEach((field) => {
+        if (source[field] !== undefined) out[field] = source[field];
+    });
+    return out;
+};
+
 // ==================================
 // 1. ADD NEW ROOM
 // ==================================
 export const createRoom = async (req, res) => {
     try {
-        const room = await Room.create(req.body);
+        const room = await Room.create(pickFields(req.body, ROOM_ALLOWED_FIELDS));
 
         res.status(201).json({
             success: true,
@@ -168,7 +188,7 @@ export const updateRoom = async (req, res) => {
     try {
         const room = await Room.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            { $set: pickFields(req.body, ROOM_ALLOWED_FIELDS) },
             {
                 returnDocument: "after",
                 runValidators: true,

@@ -68,6 +68,33 @@ export function listDatabaseBackups() {
         .sort((a, b) => b.createdAt - a.createdAt);
 }
 
+/**
+ * Starts a periodic automated database backup job while the server runs.
+ */
+export function startBackupScheduler(intervalHours = 24) {
+    const hours = Number(intervalHours);
+    if (!Number.isFinite(hours) || hours <= 0) {
+        return null;
+    }
+
+    const intervalMs = hours * 60 * 60 * 1000;
+    const timer = setInterval(async () => {
+        if (mongoose.connection.readyState !== 1) return;
+        try {
+            const result = await createDatabaseBackup();
+            console.log(`Automated backup created: ${result.fileName}`);
+        } catch (error) {
+            console.error("Automated backup error:", error.message);
+        }
+    }, intervalMs);
+
+    if (typeof timer.unref === "function") {
+        timer.unref();
+    }
+
+    return timer;
+}
+
 // Run standalone when invoked directly from CLI (`node scripts/backup.js`)
 const isMainModule =
     process.argv[1] && path.resolve(process.argv[1]) === __filename;

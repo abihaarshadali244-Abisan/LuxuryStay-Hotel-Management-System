@@ -86,6 +86,10 @@ export const getAllTasks = async (req, res) => {
         if (req.query.taskType) filter.taskType = req.query.taskType;
         if (req.query.room) filter.room = req.query.room;
         if (req.query.assignedStaff) filter.assignedStaff = req.query.assignedStaff;
+        if (req.query.myTasks === "true") {
+            const myStaff = await Staff.findOne({ user: req.user.id }).select("_id").lean();
+            filter.assignedStaff = myStaff ? myStaff._id : null;
+        }
 
         const tasks = await Housekeeping.find(filter)
             .populate("room")
@@ -134,9 +138,30 @@ export const getTaskById = async (req, res) => {
 // UPDATE TASK
 export const updateTask = async (req, res) => {
     try {
+        const allowedFields = [
+            "assignedStaff",
+            "taskType",
+            "status",
+            "priority",
+            "notes",
+            "scheduledDate",
+        ];
+        const updateData = {};
+        allowedFields.forEach((field) => {
+            if (req.body[field] !== undefined) {
+                updateData[field] = req.body[field];
+            }
+        });
+
+        if (updateData.status === "Completed") {
+            updateData.completedAt = new Date();
+        } else if (updateData.status && updateData.status !== "Completed") {
+            updateData.completedAt = null;
+        }
+
         const task = await Housekeeping.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            { $set: updateData },
             {
                 returnDocument: "after",
                 runValidators: true,
@@ -150,6 +175,11 @@ export const updateTask = async (req, res) => {
                 success: false,
                 message: "Housekeeping task not found!",
             });
+        }
+
+        if (updateData.status === "Completed" && task.room?.status === "Cleaning") {
+            await Room.findByIdAndUpdate(task.room._id, { status: "Available" });
+            task.room.status = "Available";
         }
 
         res.status(200).json({

@@ -137,7 +137,7 @@ export const getMaintenanceById = async (req, res) => {
 
         if (
             req.user.role === "guest" &&
-            maintenance.reportedBy._id.toString() !== req.user.id
+            maintenance.reportedBy?._id?.toString() !== req.user.id
         ) {
             return res.status(403).json({
                 success: false,

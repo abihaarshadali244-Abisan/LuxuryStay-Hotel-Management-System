@@ -193,7 +193,7 @@ export const getPaymentById = async (req, res) => {
         }
 
         const isStaff = STAFF_ROLES.includes(req.user.role);
-        const isOwner = payment.guest._id.toString() === req.user.id;
+        const isOwner = payment.guest?._id?.toString() === req.user.id;
 
         if (!isStaff && !isOwner) {
             return res.status(403).json({

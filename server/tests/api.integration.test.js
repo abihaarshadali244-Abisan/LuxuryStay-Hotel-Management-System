@@ -431,6 +431,7 @@ describe("LuxuryStay End-to-End Backend Integration Tests", () => {
         const dash = await api("/api/dashboard/stats", { token: adminToken });
         assert.equal(dash.status, 200);
         assert.equal(dash.data.stats.totalRooms, 1);
+        assert.equal(dash.data.stats.totalRevenue, 38500);
 
         const pricing = await api("/api/pricing-analytics", { token: adminToken });
         assert.equal(pricing.status, 200);
@@ -447,5 +448,174 @@ describe("LuxuryStay End-to-End Backend Integration Tests", () => {
         const notifs = await api("/api/notifications", { token: staffToken });
         assert.equal(notifs.status, 200);
         assert.ok(notifs.data.totalNotifications > 0);
+    });
+
+    it("Automated check-in key issuance, automated checkout billing, room reassignment & cancellation", async () => {
+        // Create two more rooms for reassignment & auto-billing tests
+        const r2 = await api("/api/rooms", {
+            method: "POST",
+            token: adminToken,
+            body: {
+                roomNumber: "102",
+                roomType: "Suite",
+                pricePerNight: 25000,
+                capacity: 4,
+                floor: 1,
+            },
+        });
+        assert.equal(r2.status, 201);
+        const room2Id = r2.data.room._id;
+
+        const r3 = await api("/api/rooms", {
+            method: "POST",
+            token: adminToken,
+            body: {
+                roomNumber: "103",
+                roomType: "Suite",
+                pricePerNight: 25000,
+                capacity: 4,
+                floor: 1,
+            },
+        });
+        assert.equal(r3.status, 201);
+        const room3Id = r3.data.room._id;
+
+        // Guest creates a booking (Pending)
+        const bRes = await api("/api/bookings", {
+            method: "POST",
+            token: guestToken,
+            body: {
+                room: room2Id,
+                checkInDate: "2027-02-01",
+                checkOutDate: "2027-02-03",
+                adults: 2,
+            },
+        });
+        assert.equal(bRes.status, 201);
+        assert.ok(bRes.data.confirmationCode);
+        const bId = bRes.data.booking._id;
+
+        // Confirm booking -> Room 102 becomes Reserved
+        const confirmRes = await api(`/api/bookings/${bId}/confirm`, {
+            method: "PATCH",
+            token: staffToken,
+        });
+        assert.equal(confirmRes.status, 200);
+
+        // Reassign room 102 -> 103
+        const reassignRes = await api(`/api/bookings/${bId}/assign-room`, {
+            method: "PATCH",
+            token: staffToken,
+            body: { roomId: room3Id },
+        });
+        assert.equal(reassignRes.status, 200);
+        assert.equal(reassignRes.data.booking.room, room3Id);
+
+        // Check in with empty body -> automatically issues RoomKey!
+        const checkInAuto = await api(`/api/bookings/${bId}/checkin`, {
+            method: "PATCH",
+            token: staffToken,
+            body: {},
+        });
+        assert.equal(checkInAuto.status, 200);
+        assert.ok(checkInAuto.data.roomKey);
+        assert.equal(checkInAuto.data.roomKey.status, "Issued");
+
+        // Check out without creating invoice first -> automatically generates invoice!
+        const checkOutAuto = await api(`/api/bookings/${bId}/checkout`, {
+            method: "PATCH",
+            token: staffToken,
+        });
+        assert.equal(checkOutAuto.status, 200);
+        assert.ok(checkOutAuto.data.invoice);
+        assert.equal(checkOutAuto.data.invoice.roomCharges, 50000);
+        assert.equal(checkOutAuto.data.invoice.taxRate, 10);
+        assert.equal(checkOutAuto.data.invoice.totalAmount, 55000);
+
+        // Guest creates and cancels another booking
+        const bCancelRes = await api("/api/bookings", {
+            method: "POST",
+            token: guest2Token,
+            body: {
+                room: room2Id,
+                checkInDate: "2027-03-01",
+                checkOutDate: "2027-03-02",
+                adults: 1,
+            },
+        });
+        assert.equal(bCancelRes.status, 201);
+
+        const cancelled = await api(`/api/bookings/${bCancelRes.data.booking._id}/cancel`, {
+            method: "PATCH",
+            token: guest2Token,
+        });
+        assert.equal(cancelled.status, 200);
+        assert.equal(cancelled.data.booking.bookingStatus, "Cancelled");
+    });
+
+    it("Maintenance assignment/resolution, regex-safe search, staff deactivation, backup & GDPR deletion", async () => {
+        // Assign maintenance to staff user & resolve it -> restores room if under Maintenance
+        const staffLogin = await api("/api/auth/login", {
+            method: "POST",
+            body: { email: "bilal@luxurystay.com", password: "Password123!" },
+        });
+        const bilalId = staffLogin.data.data.user._id;
+
+        const assignMaint = await api(`/api/maintenance/${maintenanceId}/assign`, {
+            method: "PUT",
+            token: adminToken,
+            body: { assignedTo: bilalId },
+        });
+        assert.equal(assignMaint.status, 200);
+        assert.equal(assignMaint.data.maintenance.status, "Assigned");
+
+        const resolveMaint = await api(`/api/maintenance/${maintenanceId}/status`, {
+            method: "PUT",
+            token: staffLogin.data.token,
+            body: { status: "Resolved", resolutionNotes: "Replaced fan bearing" },
+        });
+        assert.equal(resolveMaint.status, 200);
+        assert.equal(resolveMaint.data.maintenance.status, "Resolved");
+
+        // Regex special chars in user search should not crash (returns 200)
+        const safeSearch = await api("/api/users?search=a%5Bb(", { token: adminToken });
+        assert.equal(safeSearch.status, 200);
+
+        // Staff deactivation invalidates existing token immediately
+        const staffList = await api("/api/staff", { token: adminToken });
+        const bilalStaffId = staffList.data.staff[0]._id;
+        const deactivateRes = await api(`/api/staff/${bilalStaffId}/status`, {
+            method: "PATCH",
+            token: adminToken,
+            body: { status: "Inactive" },
+        });
+        assert.equal(deactivateRes.status, 200);
+
+        const afterDeactivate = await api("/api/auth/me", {
+            token: staffLogin.data.token,
+        });
+        assert.equal(afterDeactivate.status, 403);
+
+        // Database backup trigger & list
+        const backupCreate = await api("/api/settings/backup", {
+            method: "POST",
+            token: adminToken,
+        });
+        assert.equal(backupCreate.status, 201);
+        assert.ok(backupCreate.data.backup.fileName.endsWith(".json"));
+
+        const backupList = await api("/api/settings/backups", { token: adminToken });
+        assert.equal(backupList.status, 200);
+        assert.ok(backupList.data.totalBackups >= 1);
+
+        // GDPR account deletion/anonymization for guest2
+        const delAccount = await api("/api/users/account", {
+            method: "DELETE",
+            token: guest2Token,
+        });
+        assert.equal(delAccount.status, 200);
+
+        const afterDelete = await api("/api/auth/me", { token: guest2Token });
+        assert.equal(afterDelete.status, 403);
     });
 });

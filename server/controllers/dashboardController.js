@@ -1,6 +1,7 @@
 
 import Room from "../models/Room.js";
 import Booking from "../models/Booking.js";
+import Payment from "../models/Payment.js";
 import User from "../models/User.js";
 import Staff from "../models/Staff.js";
 import Service from "../models/Service.js";
@@ -27,17 +28,17 @@ export const getDashboardStats = async (req, res) => {
     const totalServices = await Service.countDocuments();
     const totalReviews = await Review.countDocuments();
 
-    const revenueResult = await Booking.aggregate([
+    const revenueResult = await Payment.aggregate([
       {
         $match: {
-          paymentStatus: "Paid",
+          paymentStatus: "Completed",
         },
       },
       {
         $group: {
           _id: null,
           totalRevenue: {
-            $sum: "$totalPrice",
+            $sum: "$amount",
           },
         },
       },

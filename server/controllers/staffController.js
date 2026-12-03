@@ -200,9 +200,16 @@ export const updateStaff = async (req, res) => {
             }
 
             if (Object.keys(userUpdates).length > 0) {
-                await User.findByIdAndUpdate(staff.user, userUpdates, {
-                    runValidators: true,
-                });
+                const shouldInvalidateTokens =
+                    req.body.status === "Inactive" || req.body.department !== undefined;
+                await User.findByIdAndUpdate(
+                    staff.user,
+                    {
+                        $set: userUpdates,
+                        ...(shouldInvalidateTokens && { $inc: { tokenVersion: 1 } }),
+                    },
+                    { runValidators: true }
+                );
             }
         }
 

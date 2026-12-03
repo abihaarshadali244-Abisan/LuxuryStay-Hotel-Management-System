@@ -1,7 +1,18 @@
+import crypto from "node:crypto";
 import mongoose from "mongoose";
 
 const bookingSchema = new mongoose.Schema(
     {
+        confirmationCode: {
+            type: String,
+            unique: true,
+            default: () =>
+                `LS-${Date.now().toString(36).toUpperCase()}-${crypto
+                    .randomBytes(2)
+                    .toString("hex")
+                    .toUpperCase()}`,
+        },
+
         // Guest who made the booking
         guest: {
             type: mongoose.Schema.Types.ObjectId,

@@ -290,6 +290,9 @@ export const deleteMyAccount = async (req, res) => {
     }
 };
 
+const escapeRegex = (value) =>
+    value.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 // ========================================
 // 7. GET ALL USERS (ADMIN / MANAGER)
 // ========================================
@@ -301,7 +304,7 @@ export const getAllUsers = async (req, res) => {
         if (role) filter.role = role;
         if (status) filter.status = status;
         if (search) {
-            const regex = new RegExp(search.trim(), "i");
+            const regex = new RegExp(escapeRegex(search), "i");
             filter.$or = [{ fullName: regex }, { email: regex }, { phone: regex }];
         }
 
@@ -339,7 +342,7 @@ export const getAllGuests = async (req, res) => {
 
         if (status) filter.status = status;
         if (search) {
-            const regex = new RegExp(search.trim(), "i");
+            const regex = new RegExp(escapeRegex(search), "i");
             filter.$or = [{ fullName: regex }, { email: regex }, { phone: regex }];
         }
 
@@ -479,6 +482,13 @@ export const updateUserById = async (req, res) => {
             return res.status(403).json({
                 success: false,
                 message: "Receptionists can only update guest profiles.",
+            });
+        }
+
+        if (req.user.role === "manager" && user.role === "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Managers cannot modify admin accounts.",
             });
         }
 

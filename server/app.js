@@ -100,13 +100,16 @@ app.get("/api/health", (req, res) => {
     };
 
     const dbReadyState = mongoose.connection.readyState;
+    const mem = process.memoryUsage();
 
     res.status(200).json({
         success: true,
         message: "LuxuryStay Backend is running successfully!",
         status: "Online",
+        environment: process.env.NODE_ENV || "development",
         database: dbStates[dbReadyState] || "Unknown",
         uptimeSeconds: Math.round(process.uptime()),
+        memoryUsageMB: Math.round(mem.rss / (1024 * 1024)),
         timestamp: new Date(),
     });
 });
