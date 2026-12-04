@@ -1,0 +1,616 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import Reveal from "../components/Reveal";
+import Tilt from "../components/TiltCard";
+import { Banner, Drawer, Empty, Loader, Modal, StatusPill } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { api, formatMoney, pickList } from "../api";
+
+const IMAGE_BY_TYPE = {
+  Standard: "/images/deluxe.jpg",
+  Deluxe: "/images/deluxe.jpg",
+  Suite: "/images/suite.jpg",
+  Luxury: "/images/suite.jpg",
+  Presidential: "/images/hero.jpg",
+};
+
+const TYPES = ["All", "Standard", "Deluxe", "Suite", "Luxury", "Presidential"];
+
+const ADDONS = [
+  { name: "Breakfast", price: 1500, desc: "Daily breakfast for all guests" },
+  { name: "Lunch", price: 2500, desc: "Lunch at the restaurant" },
+  { name: "Dinner", price: 3500, desc: "Dinner / chef's table" },
+  { name: "Spa", price: 4000, desc: "Spa access & one treatment" },
+  { name: "Gym", price: 1000, desc: "Gym & fitness access" },
+  { name: "Kids area", price: 1200, desc: "Kids play area access" },
+];
+
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const tomorrowISO = () => {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return date.toISOString().slice(0, 10);
+};
+
+const POLICIES = [
+  ["Check-in", "From 14:00 · passport or ID required"],
+  ["Check-out", "Until 12:00 · late check-out on request"],
+  ["Cancellation", "Free until 48 hours before arrival"],
+  ["Payment", "Card on arrival, or on the invoice for corporate stays"],
+  ["Children", "Cots free · extra bed charged per night"],
+  ["Smoking", "Non-smoking suites; terrace smoking permitted"],
+];
+
+const STEPS = [
+  { title: "Choose your suite", copy: "Filter by type, rate or availability. Each card shows live housekeeping status from the hotel system." },
+  { title: "Pick your dates", copy: "The reservation dialog estimates the total from the nightly rate before you submit anything." },
+  { title: "Receive confirmation", copy: "A confirmation code is generated immediately; reception can adjust the room later if needed." },
+  { title: "Check in and collect keys", copy: "At the desk, check-in marks the room occupied, issues a room key and starts the stay." },
+];
+
+export default function Rooms() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const [rooms, setRooms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [type, setType] = useState("All");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [detailRoom, setDetailRoom] = useState(null);
+
+  const [bookingRoom, setBookingRoom] = useState(null);
+  const [selectedAddons, setSelectedAddons] = useState([]);
+  const [form, setForm] = useState({
+    checkInDate: todayISO(),
+    checkOutDate: tomorrowISO(),
+    adults: 2,
+    children: 0,
+    specialRequests: "",
+  });
+  const [bookingError, setBookingError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState("");
+
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await api("/rooms?limit=60");
+      setRooms(pickList(res, ["rooms"]));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const filtered = useMemo(
+    () =>
+      rooms.filter((room) => {
+        if (type !== "All" && room.roomType !== type) return false;
+        if (maxPrice && Number(room.pricePerNight) > Number(maxPrice)) return false;
+        if (availableOnly && room.status !== "Available") return false;
+        return true;
+      }),
+    [rooms, type, maxPrice, availableOnly],
+  );
+
+  const openBooking = (room) => {
+    if (!user) {
+      navigate(`/login?next=${encodeURIComponent("/rooms")}`);
+      return;
+    }
+    setDetailRoom(null);
+    setBookingError("");
+    setSuccess("");
+    setSelectedAddons([]);
+    setBookingRoom(room);
+  };
+
+  const nights = useMemo(() => {
+    const start = new Date(form.checkInDate);
+    const end = new Date(form.checkOutDate);
+    const diff = Math.round((end - start) / 86400000);
+    return Number.isFinite(diff) && diff > 0 ? diff : 0;
+  }, [form.checkInDate, form.checkOutDate]);
+
+  const maxAdults = 2;
+  const maxChildren = bookingRoom?.roomType === "Luxury" ? 2 : 3;
+  const addonsPerNight = selectedAddons.reduce((sum, item) => sum + Number(item.price || 0), 0);
+  const addonsTotal = addonsPerNight * (nights > 0 ? nights : 0);
+  const estimate = bookingRoom ? nights * Number(bookingRoom.pricePerNight || 0) + addonsTotal : 0;
+  const tax = Math.round(estimate * 0.1);
+
+  const submitBooking = async (event) => {
+    event.preventDefault();
+    if (!bookingRoom) return;
+
+    if (nights <= 0) {
+      setBookingError("Check-out date check-in ke baad honi chahiye.");
+      return;
+    }
+
+    const adultsNum = Number(form.adults) || 1;
+    const childrenNum = Number(form.children) || 0;
+    if (adultsNum > maxAdults) {
+      setBookingError(`Maximum ${maxAdults} adults allowed in a ${bookingRoom.roomType} room.`);
+      return;
+    }
+    if (childrenNum > maxChildren) {
+      setBookingError(`Maximum ${maxChildren} children allowed in a ${bookingRoom.roomType} room.`);
+      return;
+    }
+
+    setSubmitting(true);
+    setBookingError("");
+    try {
+      const res = await api("/bookings", {
+        method: "POST",
+        body: {
+          room: bookingRoom._id,
+          checkInDate: form.checkInDate,
+          checkOutDate: form.checkOutDate,
+          adults: Number(form.adults) || 1,
+          children: Number(form.children) || 0,
+          specialRequests: form.specialRequests,
+          addons: selectedAddons.map((item) => ({ name: item.name, price: item.price })),
+        },
+      });
+      setBookingRoom(null);
+      setSuccess(
+        `Reservation request bhej diya — confirmation code: ${
+          res?.confirmationCode || res?.booking?.confirmationCode || "email par"
+        }.`,
+      );
+      load();
+    } catch (err) {
+      setBookingError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <section className="section" style={{ paddingTop: 146, paddingBottom: 40 }}>
+        <div className="container">
+          <Reveal>
+            <span className="eyebrow">Suites &amp; rooms</span>
+            <h1 className="display" style={{ maxWidth: "20ch" }}>
+              Choose the room you will <em className="gradient-text">remember</em>.
+            </h1>
+            <p className="lead" style={{ marginTop: 16 }}>
+              Live inventory from the LuxuryStay hotel management system — nightly rates, capacity,
+              floor and housekeeping status update as reception and housekeeping work.
+            </p>
+          </Reveal>
+
+          <Reveal delay={90}>
+            <div className="stat-strip" style={{ marginTop: 28 }}>
+              <div>
+                <b>{rooms.length}</b>
+                <span>Rooms in inventory</span>
+              </div>
+              <div>
+                <b>{rooms.filter((room) => room.status === "Available").length}</b>
+                <span>Available tonight</span>
+              </div>
+              <div>
+                <b>{rooms.filter((room) => room.roomType === "Suite").length}</b>
+                <span>Suites</span>
+              </div>
+              <div>
+                <b>
+                  {rooms.length
+                    ? formatMoney(
+                        Math.min(...rooms.map((room) => Number(room.pricePerNight) || 0)),
+                      )
+                    : "—"}
+                </b>
+                <span>From, per night</span>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="section section--tight" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <div className="panel" style={{ marginBottom: 24 }}>
+            <div className="toolbar" role="search" aria-label="Filter rooms">
+              <select className="select" value={type} onChange={(event) => setType(event.target.value)} aria-label="Room type">
+                {TYPES.map((item) => (
+                  <option key={item} value={item}>{item === "All" ? "All room types" : item}</option>
+                ))}
+              </select>
+
+              <input
+                className="input"
+                type="number"
+                min="0"
+                step="1000"
+                placeholder="Max price / night"
+                value={maxPrice}
+                onChange={(event) => setMaxPrice(event.target.value)}
+                aria-label="Maximum price per night"
+              />
+
+              <label className="check" style={{ alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={availableOnly}
+                  onChange={(event) => setAvailableOnly(event.target.checked)}
+                />
+                Available only
+              </label>
+
+              <button type="button" className="btn btn--ghost btn--sm" onClick={load}>
+                Refresh
+              </button>
+
+              <span style={{ marginLeft: "auto", color: "var(--muted)", fontSize: "0.82rem" }}>
+                {filtered.length} of {rooms.length} rooms shown
+              </span>
+            </div>
+          </div>
+
+          {success ? <div style={{ marginBottom: 18 }}><Banner>{success}</Banner></div> : null}
+          {error ? <div style={{ marginBottom: 18 }}><Banner tone="bad">{error}</Banner></div> : null}
+
+          {loading ? (
+            <Loader label="Loading suites" />
+          ) : filtered.length === 0 ? (
+            <Empty title="No rooms match these filters">
+              Filters change karein, ya backend me rooms add karein (admin → dashboard → Rooms).
+            </Empty>
+          ) : (
+            <div className="rooms-grid">
+              {filtered.map((room, index) => (
+                <Reveal key={room._id} delay={(index % 6) * 60}>
+                  <Tilt className="room-card">
+                    <div className="room-card__media">
+                      <img
+                        src={room.images?.[0] || IMAGE_BY_TYPE[room.roomType] || "/images/deluxe.jpg"}
+                        alt={`${room.roomType} room ${room.roomNumber}`}
+                        loading="lazy"
+                      />
+                      <span className="room-card__price">{formatMoney(room.pricePerNight)} / night</span>
+                      <span className="room-card__status">
+                        <StatusPill value={room.status} />
+                      </span>
+                    </div>
+                    <div className="room-card__body">
+                      <h3>
+                        {room.roomType} <span className="gold">· {room.roomNumber}</span>
+                      </h3>
+                      <div className="room-card__meta">
+                        <span>Sleeps {room.capacity}</span>
+                        <span>Floor {room.floor}</span>
+                        <span>{room.amenities?.length || 0} amenities</span>
+                      </div>
+                      <p style={{ fontSize: "0.9rem", color: "var(--muted)", marginBottom: 14 }}>
+                        {room.description ||
+                          (room.amenities?.length
+                            ? room.amenities.slice(0, 4).join(" · ")
+                            : "Marble bath, blackout drapes and a bed dressed in linen.")}
+                      </p>
+                      <div className="room-card__actions">
+                        <button
+                          type="button"
+                          className="btn btn--sm"
+                          onClick={() => openBooking(room)}
+                          disabled={room.status !== "Available"}
+                        >
+                          {room.status === "Available" ? "Reserve" : `Unavailable · ${room.status}`}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => setDetailRoom(room)}
+                        >
+                          Details
+                        </button>
+                      </div>
+                    </div>
+                  </Tilt>
+                </Reveal>
+              ))}
+            </div>
+          )}
+
+          {!user ? (
+            <p className="form-note" style={{ marginTop: 24, textAlign: "center" }}>
+              Reservations ke liye <Link to="/login?next=%2Frooms">sign in</Link> karein ya{" "}
+              <Link to="/register">account banayein</Link>.
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="section section--tight">
+        <div className="container">
+          <Reveal className="section-head">
+            <div>
+              <span className="eyebrow">How it works</span>
+              <h2>Four steps from browsing to keys</h2>
+            </div>
+            <p>
+              The same flow applies whether you book online or reception books on your behalf — the
+              confirmation code, invoice and room key all come from one system.
+            </p>
+          </Reveal>
+
+          <div className="steps">
+            {STEPS.map((step) => (
+              <Reveal key={step.title}>
+                <div className="step">
+                  <h3>{step.title}</h3>
+                  <p>{step.copy}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section section--tight" style={{ paddingTop: 0 }}>
+        <div className="container grid-2 grid-2--even">
+          <Reveal>
+            <div className="panel">
+              <div className="panel__head">
+                <div>
+                  <h3>Stay policies</h3>
+                  <small>Applied to every reservation</small>
+                </div>
+              </div>
+              <ul className="detail-list">
+                {POLICIES.map(([label, value]) => (
+                  <li key={label}>
+                    <span>{label}</span>
+                    <span style={{ fontWeight: 400 }}>{value}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Reveal>
+
+          <Reveal delay={90}>
+            <div className="panel">
+              <div className="panel__head">
+                <div>
+                  <h3>What the rate includes</h3>
+                  <small>Every suite, every rate</small>
+                </div>
+              </div>
+              <ul className="feature-list" style={{ margin: 0 }}>
+                <li>Breakfast for the number of guests on the booking.</li>
+                <li>Wi-Fi, spa pool, gym and one airport transfer each way.</li>
+                <li>Daily housekeeping and turndown on request.</li>
+                <li>Invoice with itemised room charges, services and tax.</li>
+              </ul>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {detailRoom ? (
+        <Drawer
+          title={`${detailRoom.roomType} · ${detailRoom.roomNumber}`}
+          subtitle={`${formatMoney(detailRoom.pricePerNight)} per night · sleeps ${detailRoom.capacity}`}
+          onClose={() => setDetailRoom(null)}
+        >
+          <img
+            src={detailRoom.images?.[0] || IMAGE_BY_TYPE[detailRoom.roomType] || "/images/deluxe.jpg"}
+            alt={`${detailRoom.roomType} room`}
+            style={{ borderRadius: 16, border: "1px solid var(--line)", marginBottom: 18 }}
+          />
+
+          <div className="toolbar" style={{ marginBottom: 18 }}>
+            <StatusPill value={detailRoom.status} />
+            <span className="pill">Floor {detailRoom.floor}</span>
+            <span className="pill">Sleeps {detailRoom.capacity}</span>
+          </div>
+
+          <p style={{ color: "var(--muted)", fontSize: "0.92rem" }}>
+            {detailRoom.description ||
+              "Marble bath, blackout drapes, a writing desk and a bed dressed in linen. Housekeeping refreshes the room twice a day and turndown is available on request."}
+          </p>
+
+          <h3 style={{ fontSize: "1.05rem", marginTop: 20 }}>Amenities</h3>
+          <div className="chip-group" style={{ marginBottom: 18 }}>
+            {(detailRoom.amenities?.length
+              ? detailRoom.amenities
+              : ["Wi-Fi", "Air conditioning", "Mini bar", "City view", "Safe", "Turndown"]
+            ).map((amenity) => (
+              <span className="pill" key={amenity}>{amenity}</span>
+            ))}
+          </div>
+
+          <h3 style={{ fontSize: "1.05rem" }}>Room details</h3>
+          <ul className="detail-list" style={{ marginBottom: 16 }}>
+            <li><span>Room number</span><span>{detailRoom.roomNumber}</span></li>
+            <li><span>Type</span><span>{detailRoom.roomType}</span></li>
+            <li><span>Floor</span><span>{detailRoom.floor}</span></li>
+            <li><span>Capacity</span><span>{detailRoom.capacity} guests</span></li>
+            <li><span>Nightly rate</span><span>{formatMoney(detailRoom.pricePerNight)}</span></li>
+            <li><span>Housekeeping status</span><span>{detailRoom.status}</span></li>
+          </ul>
+
+          <h3 style={{ fontSize: "1.05rem" }}>Policies</h3>
+          <ul className="detail-list" style={{ marginBottom: 20 }}>
+            {POLICIES.slice(0, 4).map(([label, value]) => (
+              <li key={label}>
+                <span>{label}</span>
+                <span style={{ fontWeight: 400 }}>{value}</span>
+              </li>
+            ))}
+          </ul>
+
+          <button
+            type="button"
+            className="btn"
+            style={{ width: "100%" }}
+            disabled={detailRoom.status !== "Available"}
+            onClick={() => openBooking(detailRoom)}
+          >
+            {detailRoom.status === "Available" ? "Reserve this suite" : `Currently ${detailRoom.status}`}
+          </button>
+        </Drawer>
+      ) : null}
+
+      {bookingRoom ? (
+        <Modal
+          title={`Reserve ${bookingRoom.roomType} · ${bookingRoom.roomNumber}`}
+          subtitle={`${formatMoney(bookingRoom.pricePerNight)} per night · sleeps ${bookingRoom.capacity} · floor ${bookingRoom.floor}`}
+          onClose={() => setBookingRoom(null)}
+        >
+          <form className="auth__form" style={{ width: "100%", marginTop: 0 }} onSubmit={submitBooking}>
+            {bookingError ? <div className="form-error">{bookingError}</div> : null}
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="checkInDate">Check-in</label>
+                <input
+                  id="checkInDate"
+                  className="input"
+                  type="date"
+                  value={form.checkInDate}
+                  min={todayISO()}
+                  onChange={(event) => setForm({ ...form, checkInDate: event.target.value })}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="checkOutDate">Check-out</label>
+                <input
+                  id="checkOutDate"
+                  className="input"
+                  type="date"
+                  value={form.checkOutDate}
+                  min={form.checkInDate}
+                  onChange={(event) => setForm({ ...form, checkOutDate: event.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="adults">Adults</label>
+                <input
+                  id="adults"
+                  className="input"
+                  type="number"
+                  min="1"
+                  max={maxAdults}
+                  value={form.adults}
+                  onChange={(event) => setForm({ ...form, adults: event.target.value })}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="children">Children</label>
+                <input
+                  id="children"
+                  className="input"
+                  type="number"
+                  min="0"
+                  max={maxChildren}
+                  value={form.children}
+                  onChange={(event) => setForm({ ...form, children: event.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Add-ons (optional, per night)</label>
+              <div className="addon-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginTop: 6 }}>
+                {ADDONS.map((addon) => {
+                  const active = selectedAddons.some((item) => item.name === addon.name);
+                  return (
+                    <button
+                      key={addon.name}
+                      type="button"
+                      onClick={() =>
+                        setSelectedAddons((prev) =>
+                          active
+                            ? prev.filter((item) => item.name !== addon.name)
+                            : [...prev, addon],
+                        )
+                      }
+                      style={{
+                        textAlign: "left",
+                        padding: "10px 12px",
+                        borderRadius: 12,
+                        border: active ? "1px solid var(--gold, #c9a227)" : "1px solid var(--line)",
+                        background: active ? "rgba(201,162,39,0.12)" : "transparent",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <strong style={{ display: "block", fontSize: "0.9rem" }}>{addon.name}</strong>
+                      <small style={{ color: "var(--muted)" }}>{addon.desc}</small>
+                      <div style={{ marginTop: 4, fontSize: "0.85rem", fontWeight: 600 }}>
+                        +{formatMoney(addon.price)} / night
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="specialRequests">Special requests</label>
+              <textarea
+                id="specialRequests"
+                className="textarea"
+                rows="2"
+                placeholder="High floor, late check-in, airport pickup…"
+                value={form.specialRequests}
+                onChange={(event) => setForm({ ...form, specialRequests: event.target.value })}
+              />
+            </div>
+
+            <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+              <ul className="detail-list">
+                <li>
+                  <span>Nights</span>
+                  <span>{nights > 0 ? nights : "—"}</span>
+                </li>
+                <li>
+                  <span>Room subtotal</span>
+                  <span>{bookingRoom ? formatMoney(nights * Number(bookingRoom.pricePerNight || 0)) : "—"}</span>
+                </li>
+                <li>
+                  <span>Add-ons ({selectedAddons.length})</span>
+                  <span>{addonsTotal ? formatMoney(addonsTotal) : "—"}</span>
+                </li>
+                <li>
+                  <span>Estimated tax (10%)</span>
+                  <span>{tax ? formatMoney(tax) : "—"}</span>
+                </li>
+                <li>
+                  <span>Estimated total</span>
+                  <span>{estimate ? formatMoney(estimate + tax) : "—"}</span>
+                </li>
+              </ul>
+              <p className="form-note" style={{ marginTop: 10 }}>
+                Final invoice is generated at check-out from the actual stay and any services
+                requested.
+              </p>
+            </div>
+
+            <button type="submit" className="btn" disabled={submitting}>
+              {submitting ? "Sending request…" : "Request reservation"}
+            </button>
+          </form>
+        </Modal>
+      ) : null}
+    </>
+  );
+}

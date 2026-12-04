@@ -1,0 +1,365 @@
+import { useEffect, useRef, useState } from "react";
+import Tilt from "./TiltCard";
+import { formatMoney } from "../api";
+
+export function Loader({ label = "Loading live data" }) {
+  return (
+    <div className="loader" role="status" aria-live="polite">
+      <i aria-hidden="true" />
+      {label}
+    </div>
+  );
+}
+
+export function Empty({ title = "Nothing here yet", children }) {
+  return (
+    <div className="empty">
+      <b>{title}</b>
+      {children || "Jaise hi backend me data aayega, ye section khud bhar jayega."}
+    </div>
+  );
+}
+
+export function Banner({ tone = "gold", children }) {
+  const style =
+    tone === "bad"
+      ? {
+          borderColor: "color-mix(in srgb, var(--bad) 45%, transparent)",
+          background: "var(--bad-bg)",
+          color: "var(--bad)",
+        }
+      : undefined;
+
+  return (
+    <div className="banner" style={style} role={tone === "bad" ? "alert" : "note"}>
+      <span aria-hidden="true">{tone === "bad" ? "⚠" : "✦"}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+const STATUS_TONE = {
+  available: "ok",
+  active: "ok",
+  paid: "ok",
+  confirmed: "ok",
+  completed: "ok",
+  resolved: "ok",
+  issued: "ok",
+  returned: "ok",
+  normal: "gold",
+  low: "ok",
+  occupied: "warn",
+  reserved: "gold",
+  pending: "warn",
+  "checked-in": "warn",
+  "partially paid": "warn",
+  cleaning: "warn",
+  assigned: "warn",
+  "in-progress": "warn",
+  "in progress": "warn",
+  open: "warn",
+  medium: "warn",
+  high: "bad",
+  urgent: "bad",
+  critical: "bad",
+  maintenance: "bad",
+  cancelled: "bad",
+  canceled: "bad",
+  failed: "bad",
+  lost: "bad",
+  inactive: "bad",
+  suspended: "bad",
+  overdue: "bad",
+};
+
+export function StatusPill({ value }) {
+  const label = String(value ?? "—");
+  const tone = STATUS_TONE[label.toLowerCase()] || "";
+  return <span className={`pill ${tone ? `pill--${tone}` : ""}`}>{label}</span>;
+}
+
+/** Counts up to a number once it scrolls into view. */
+export function AnimatedNumber({ value = 0, prefix = "", suffix = "", decimals = 0, duration = 900 }) {
+  const [display, setDisplay] = useState(0);
+  const ref = useRef(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const target = Number(value) || 0;
+
+    if (reduce || typeof IntersectionObserver === "undefined") {
+      setDisplay(target);
+      return undefined;
+    }
+
+    let frame = 0;
+    const run = () => {
+      const start = performance.now();
+      const tick = (now) => {
+        const progress = Math.min((now - start) / duration, 1);
+        const eased = 1 - (1 - progress) ** 3;
+        setDisplay(target * eased);
+        if (progress < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && !started.current) {
+            started.current = true;
+            run();
+            observer.unobserve(node);
+          }
+        });
+      },
+      { threshold: 0.3 },
+    );
+
+    observer.observe(node);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [value, duration]);
+
+  const formatted =
+    decimals > 0
+      ? display.toFixed(decimals)
+      : Math.round(display).toLocaleString("en-US");
+
+  return (
+    <span ref={ref}>
+      {prefix}
+      {formatted}
+      {suffix}
+    </span>
+  );
+}
+
+function Sparkline({ values = [], width = 240, height = 54 }) {
+  const series = values.length > 1 ? values : [0, 0.4, 0.2, 0.7, 0.5, 0.9, 0.6];
+  const max = Math.max(...series, 1);
+  const min = Math.min(...series, 0);
+  const span = max - min || 1;
+  const step = width / (series.length - 1);
+
+  const points = series.map((value, index) => {
+    const x = index * step;
+    const y = height - ((value - min) / span) * (height - 8) - 4;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const path = `M${points.join(" L")}`;
+  const area = `${path} L${width},${height} L0,${height} Z`;
+
+  return (
+    <svg
+      className="kpi__spark"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="rgba(211,175,106,0.4)" />
+          <stop offset="100%" stopColor="rgba(211,175,106,0)" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#sparkFill)" />
+      <path d={path} fill="none" stroke="var(--gold)" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+export function KpiCard({ label, value, note, icon, spark, delay = 0 }) {
+  return (
+    <Tilt max={7} lift={6} className="kpi" style={{ transitionDelay: `${delay}ms` }}>
+      <div className="kpi__label">
+        <span>{label}</span>
+        <span aria-hidden="true" style={{ color: "var(--gold)" }}>{icon}</span>
+      </div>
+      <div className="kpi__value">{value}</div>
+      {note ? <div className="kpi__foot">{note}</div> : null}
+      {spark ? <Sparkline values={spark} /> : null}
+    </Tilt>
+  );
+}
+
+export function BarChart3D({ items = [], formatter = (value) => value }) {
+  const max = Math.max(...items.map((item) => item.value), 1);
+
+  return (
+    <div className="chart3d" role="img" aria-label="Monthly values">
+      {items.map((item) => {
+        const height = Math.max((item.value / max) * 100, 1.5);
+        return (
+          <div className="chart3d__bar" key={item.label}>
+            <div
+              className="chart3d__fill"
+              style={{ height: `${height}%`, transitionDelay: `${item.delay || 0}ms` }}
+              title={`${item.label}: ${formatter(item.value)}`}
+            >
+              <span className="chart3d__value">{formatter(item.value)}</span>
+            </div>
+            <div className="chart3d__label">{item.label}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * 3D tilted donut for a single share, with an optional legend of segments.
+ */
+export function Donut3D({ pct = 0, centerLabel, legend = [] }) {
+  const value = Math.max(0, Math.min(100, Number(pct) || 0));
+
+  return (
+    <div className="donut3d">
+      <div
+        className="donut3d__ring"
+        style={{ "--p": value.toFixed(1) }}
+        role="img"
+        aria-label={`${centerLabel || "Share"}: ${value.toFixed(1)} percent`}
+      >
+        <b>{value.toFixed(1)}%</b>
+      </div>
+      {legend.length ? (
+        <div className="donut3d__legend">
+          {legend.map((item) => (
+            <div key={item.label}>
+              <span>
+                <i style={{ background: item.color || "var(--gold)" }} />
+                {item.label}
+              </span>
+              <strong>{item.value}</strong>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function ProgressBars({ items = [], total = 0, suffix = "" }) {
+  const max = Math.max(total, ...items.map((item) => item.value), 1);
+
+  return (
+    <div className="progress">
+      {items.map((item) => {
+        const pct = Math.round((item.value / max) * 100);
+        return (
+          <div className="progress__row" key={item.label}>
+            <div className="progress__row-top">
+              <span>{item.label}</span>
+              <strong>
+                {item.value}
+                {suffix}
+              </strong>
+            </div>
+            <div className="progress__track">
+              <div
+                className="progress__fill"
+                style={{ width: `${Math.max(pct, 2)}%`, background: item.color }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function OccupancyRing({ pct = 0, occupied = 0, total = 0 }) {
+  const value = Math.max(0, Math.min(100, Number(pct) || 0));
+
+  return (
+    <div className="ring">
+      <div
+        className="ring__chart"
+        style={{ "--pct": value.toFixed(1) }}
+        role="img"
+        aria-label={`Occupancy ${value.toFixed(1)} percent`}
+      >
+        <b>{value.toFixed(1)}%</b>
+      </div>
+      <div className="ring__legend">
+        <span>
+          <i /> Occupied rooms: <strong style={{ color: "var(--text)" }}>{occupied}</strong>
+        </span>
+        <span>
+          <i style={{ background: "var(--line)" }} /> Total rooms:{" "}
+          <strong style={{ color: "var(--text)" }}>{total}</strong>
+        </span>
+        <span>Live occupancy across the property</span>
+      </div>
+    </div>
+  );
+}
+
+export function Money({ value }) {
+  return <span>{formatMoney(value)}</span>;
+}
+
+export function Modal({ title, subtitle, onClose, children }) {
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
+      <div className="modal">
+        <div className="panel__head" style={{ marginBottom: 18 }}>
+          <div>
+            <h3 style={{ marginBottom: 2 }}>{title}</h3>
+            {subtitle ? <small>{subtitle}</small> : null}
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Drawer({ title, subtitle, onClose, children }) {
+  return (
+    <div
+      className="drawer-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
+      <aside className="drawer">
+        <div className="panel__head" style={{ marginBottom: 18 }}>
+          <div>
+            <h3 style={{ marginBottom: 2 }}>{title}</h3>
+            {subtitle ? <small>{subtitle}</small> : null}
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {children}
+      </aside>
+    </div>
+  );
+}
