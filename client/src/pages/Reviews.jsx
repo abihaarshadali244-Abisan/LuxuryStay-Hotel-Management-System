@@ -358,6 +358,7 @@ export default function Reviews() {
                         <button
                           type="button"
                           className="number-stepper__btn"
+                          style={{ color: "var(--text)" }}
                           onClick={() =>
                             setForm((f) => ({
                               ...f,
@@ -370,6 +371,7 @@ export default function Reviews() {
                         <button
                           type="button"
                           className="number-stepper__btn"
+                          style={{ color: "var(--text)" }}
                           onClick={() =>
                             setForm((f) => ({
                               ...f,
