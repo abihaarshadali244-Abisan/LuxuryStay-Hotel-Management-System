@@ -530,20 +530,6 @@ export default function Dashboard() {
               ]}
               total={Math.max(housekeeping.length + maintenance.length + invoices.length, 1)}
             />
-            <div style={{ marginTop: "16px" }}>
-              <small style={{ color: "var(--text-soft)", fontSize: "0.75rem" }}>Mark payment status for selected booking:</small>
-              <select ref={paymentStatusSelect} style={{ padding: "8px 14px", borderRadius: "10px", border: "1px solid var(--line)", background: "var(--surface)", color: "var(--text)", marginBottom: "12px", minWidth: "180px" }} onChange={(e) => paymentStatusSelect && paymentStatusSelect.value && handlePaymentStatusChange(e.target.value)}>
-                <option value="">Select status...</option>
-                <option value="Pending">Pending</option>
-                <option value="Paid">Paid</option>
-                <option value="Failed">Failed</option>
-                <option value="Refunded">Refunded</option>
-              </select>
-              <button style={{ padding: "8px 16px", borderRadius: "10px", border: "1px solid var(--gold)", background: "var(--gold)", color: "var(--bg)", fontWeight: 600, cursor: "pointer", transition: "background 0.3s" }}
-                onClick={() => paymentStatusSelect && paymentStatusSelect.value && handlePaymentStatusChange(paymentStatusSelect.value)}>
-                Update
-              </button>
-            </div>
           </div>
         </div>
 
