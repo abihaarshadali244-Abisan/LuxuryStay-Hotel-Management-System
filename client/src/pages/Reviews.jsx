@@ -344,15 +344,43 @@ export default function Reviews() {
                   </label>
                   <label className="field">
                     <span>How many people stayed?</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      className="input"
-                      value={form.numberOfGuests}
-                      onChange={(e) => setForm((f) => ({ ...f, numberOfGuests: e.target.value }))}
-                      required
-                    />
+                    <div className="number-stepper">
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        className="input number-stepper__input"
+                        value={form.numberOfGuests}
+                        onChange={(e) => setForm((f) => ({ ...f, numberOfGuests: e.target.value }))}
+                        required
+                      />
+                      <div className="number-stepper__buttons" aria-hidden="true">
+                        <button
+                          type="button"
+                          className="number-stepper__btn"
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              numberOfGuests: Math.min(20, (Number(f.numberOfGuests) || 1) + 1),
+                            }))
+                          }
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          className="number-stepper__btn"
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              numberOfGuests: Math.max(1, (Number(f.numberOfGuests) || 1) - 1),
+                            }))
+                          }
+                        >
+                          ▼
+                        </button>
+                      </div>
+                    </div>
                   </label>
                 </div>
 
