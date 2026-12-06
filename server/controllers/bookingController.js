@@ -338,12 +338,63 @@ export const confirmBooking = async (req, res) => {
 };
 
 // ==================================
-// 5. ASSIGN / CHANGE ROOM FOR A BOOKING
+// 4b. UPDATE PAYMENT STATUS (Admin / Manager / Receptionist)
 // ==================================
-export const assignRoomToBooking = async (req, res) => {
+export const updatePaymentStatus = async (req, res) => {
     try {
-        const { roomId } = req.body;
-        if (!roomId) {
+        const { paymentStatus } = req.body;
+
+        if (!paymentStatus || !["Pending", "Paid", "Failed", "Refunded"].includes(paymentStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payment status. Must be one of: Pending, Paid, Failed, Refunded.",
+            });
+        }
+
+        const booking = await Booking.findById(req.params.id).populate("guest", "fullName email");
+
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found!",
+            });
+        }
+
+        const previousStatus = booking.paymentStatus;
+        booking.paymentStatus = paymentStatus;
+        await booking.save();
+
+        // If payment is marked as Paid, send notification to guest's email
+        if (paymentStatus === "Paid" && previousStatus !== "Paid") {
+            // In-app notification
+            await notifyUser({
+                recipient: booking.guest?._id || booking.guest,
+                title: "Payment Confirmed",
+                message: "Your payment has been received! Your booking is confirmed. Please check in at the hotel.",
+                type: "Payment",
+                relatedModel: "Booking",
+                relatedId: booking._id,
+                createdBy: req.user.id,
+            });
+
+            // Email notification
+            const { sendBookingConfirmationEmail } = await import("../utils/emailService.js");
+            await sendBookingConfirmationEmail({ guest: booking.guest, booking, room: await Room.findById(booking.room) }).catch(() => {});
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Payment status updated to " + paymentStatus + "!",
+            booking,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
             return res.status(400).json({
                 success: false,
                 message: "New roomId is required.",

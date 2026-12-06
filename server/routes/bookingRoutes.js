@@ -5,6 +5,7 @@ import {
     getAllBookings,
     getBookingById,
     confirmBooking,
+    updatePaymentStatus,
     assignRoomToBooking,
     cancelBooking,
     checkInGuest,
@@ -33,6 +34,15 @@ router.patch(
     authorizeRoles("admin", "manager", "receptionist"),
     validateObjectId(),
     confirmBooking
+);
+
+// Update Payment Status (Admin / Manager / Receptionist)
+router.patch(
+    "/:id/payment",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    validateObjectId(),
+    updatePaymentStatus
 );
 
 // Assign / Reassign Room (Admin / Manager / Receptionist)
