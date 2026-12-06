@@ -119,9 +119,12 @@ a {
   text-decoration: none;
 }
 
-img {
+img,
+video,
+canvas {
   display: block;
   max-width: 100%;
+  height: auto;
 }
 
 button,
@@ -2551,6 +2554,14 @@ table.data tr:last-child td {
     margin-bottom: 16px;
   }
 
+  .rec-deck__body {
+    grid-template-columns: 1fr;
+  }
+
+  .hero__stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .gallery {
     grid-template-columns: 1fr;
   }
@@ -2602,6 +2613,20 @@ table.data tr:last-child td {
 
   .nav__links.is-open a {
     color: #fcfaf6;
+  }
+
+  /* Light mode: keep theme toggle button like original (not forced white) */
+  html[data-theme="light"] .nav .theme-toggle {
+    color: var(--text);
+    background: var(--surface);
+    border-color: var(--line);
+  }
+
+  /* Light mode: keep theme toggle button like original (not forced white) */
+  html[data-theme="light"] .nav .theme-toggle {
+    color: var(--text);
+    background: var(--surface);
+    border-color: var(--line);
   }
 
   .nav__actions .btn--signin,
@@ -2656,6 +2681,38 @@ table.data tr:last-child td {
 
   .dash__main {
     padding: 20px 14px 56px;
+  }
+
+  .hero__stats {
+    grid-template-columns: 1fr;
+  }
+
+  .rec-deck__body {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-strip {
+    padding: 24px 18px;
+  }
+
+  .rec-grid {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+
+  .hero__stats {
+    grid-template-columns: 1fr;
+  }
+
+  .rec-deck__body {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-strip {
+    padding: 24px 18px;
+  }
+
+  .rec-grid {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   }
 
   .kpis {
