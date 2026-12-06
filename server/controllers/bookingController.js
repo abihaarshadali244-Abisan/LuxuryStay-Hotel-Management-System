@@ -366,7 +366,6 @@ export const updatePaymentStatus = async (req, res) => {
 
         // If payment is marked as Paid, send notification to guest's email
         if (paymentStatus === "Paid" && previousStatus !== "Paid") {
-            // In-app notification
             await notifyUser({
                 recipient: booking.guest?._id || booking.guest,
                 title: "Payment Confirmed",
@@ -377,7 +376,6 @@ export const updatePaymentStatus = async (req, res) => {
                 createdBy: req.user.id,
             });
 
-            // Email notification
             const { sendBookingConfirmationEmail } = await import("../utils/emailService.js");
             await sendBookingConfirmationEmail({ guest: booking.guest, booking, room: await Room.findById(booking.room) }).catch(() => {});
         }
@@ -395,6 +393,13 @@ export const updatePaymentStatus = async (req, res) => {
     }
 };
 
+// ==================================
+// 5. ASSIGN / CHANGE ROOM FOR A BOOKING
+// ==================================
+export const assignRoomToBooking = async (req, res) => {
+    try {
+        const { roomId } = req.body;
+        if (!roomId) {
             return res.status(400).json({
                 success: false,
                 message: "New roomId is required.",
