@@ -395,134 +395,121 @@ export default function Dashboard() {
 
   // ---------- views ----------
   const renderOverview = () => (
-    <div className="stack">
-      <div className="panel rec-deck">
+    <div className="stack" style={{ background: "var(--bg-1)", padding: "16px 0" }}>
+      {/* VIP Header */}
+      <div style={{
+        background: "linear-gradient(180deg, var(--surface-2), var(--surface))",
+        borderRadius: "20px", padding: "32px",
+        margin: "0 0 24px", border: "1px solid var(--line)",
+        boxShadow: "0 12px 40px rgba(0,0,0,0.3)"
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <div style={{
+            width: 48, height: 48,
+            background: "linear-gradient(135deg, var(--gold-bright), var(--gold))",
+            borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: "1.4rem", color: "var(--text)", boxShadow: "0 4px 15px rgba(252, 148, 88, 0.4)"
+          }}>Hôtel</div>
+          <div>
+            <h1 style={{ margin: 0, fontSize: "2rem", fontWeight: "700", color: "var(--text)", letterSpacing: "-0.02em" }}>Dashboard</h1>
+            <p style={{ margin: "4px 0 0", color: "var(--text-soft)", fontSize: "0.9rem" }}>LuxuryStay Hotel Management</p>
+          </div>
+          <div style={{ marginLeft: "auto", padding: "6px 14px", background: "rgba(252, 250, 246, 0.1)", borderRadius: "16px", border: "1px solid rgba(252, 250, 246, 0.2)", fontSize: "0.7rem", fontWeight: "600", color: "var(--gold)" }}>VIP Dashboard</div>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="kpis" style={{ marginBottom: "24px" }}>
+        {kpis.map((kpi, index) => (
+          <div key={kpi.label} style={{
+            background: "var(--surface)", borderRadius: "16px", padding: "24px",
+            border: "1px solid var(--line)", transition: "all 0.3s ease", cursor: "pointer",
+            position: "relative", overflow: "hidden"
+          }} onMouseOver={(e) => { e.currentTarget.style.borderColor = "var(--gold)"; e.currentTarget.style.transform = "translateY(-4px)"; }}
+             onMouseOut={(e) => { e.currentTarget.style.borderColor = "var(--line)"; e.currentTarget.style.transform = "translateY(0)"; }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "12px" }}>
+              <span style={{ width: 40, height: 40, background: "linear-gradient(135deg, var(--gold-bright), var(--gold))", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem", color: "var(--text)" }}>{kpi.icon}</span>
+              <div>
+                <h4 style={{ margin: "0 0 4px", fontSize: "0.8rem", fontWeight: "500", color: "var(--text-soft)" }}>{kpi.label}</h4>
+                <p style={{ margin: 0, fontSize: "1.4rem", fontWeight: "700", color: "var(--text)" }}>{kpi.value}</p>
+              </div>
+            </div>
+            {kpi.note && <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-soft)" }}>{kpi.note}</p>}
+          </div>
+        ))}
+      </div>
+
+      {/* Record Book */}
+      <div className="panel" style={{ marginBottom: "24px", borderRadius: "16px", border: "1px solid var(--line)" }}>
         <div className="panel__head">
           <div>
-            <h3>Record book</h3>
-            <small>Every dashboard section, counted live</small>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Record book</h3>
+            <small style={{ color: "var(--text-soft)" }}>Every dashboard section, counted live</small>
           </div>
           <span className="pill pill--gold">3D · live</span>
         </div>
-
-        <div className="rec-deck__body">
-          <div className="rec-deck__total">
-            <span className="rec-deck__cap">Total records</span>
-            <b className="rec-deck__num">
-              <AnimatedNumber value={totalRecords} duration={1100} />
-            </b>
-            <span className="rec-deck__note">
-              Add or delete a record anywhere in the dashboard and these totals, bars and cards move
-              with it.
-            </span>
-          </div>
-
-          <div className="rec-deck__chart">
-            <BarChart3D items={sectionChart} formatter={(value) => `${value}`} />
-          </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "12px", marginTop: "16px" }}>
+          {recordSections.map((section, index) => (
+            <div key={section.key} style={{
+              background: "var(--surface-2)", borderRadius: "12px", padding: "16px",
+              border: "1px solid var(--line)", transition: "all 0.3s ease", cursor: "pointer"
+            }} onMouseOver={(e) => { e.currentTarget.style.borderColor = "var(--gold)"; e.currentTarget.style.transform = "translateY(-2px)"; }}
+               onMouseOut={(e) => { e.currentTarget.style.borderColor = "var(--line)"; e.currentTarget.style.transform = "translateY(0)"; }}
+               onClick={() => setTab(section.key)}>
+              <div style={{ width: 32, height: 32, background: "rgba(186, 148, 88, 0.1)", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "8px" }}>
+                <span style={{ fontSize: "1rem", color: "var(--gold)" }}>{section.icon}</span>
+              </div>
+              <strong style={{ fontSize: "1.2rem", fontWeight: "700", color: "var(--text)", display: "block" }}>
+                <AnimatedNumber value={section.value} duration={900} />
+              </strong>
+              <span style={{ fontSize: "0.7rem", color: "var(--text-soft)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{section.label}</span>
+              {section.note && <p style={{ margin: "4px 0 0", fontSize: "0.6rem", color: "var(--text-soft)" }}>{section.note}</p>}
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="rec-grid">
-        {recordSections.map((section, index) => (
-          <Tilt
-            key={section.key}
-            max={12}
-            lift={10}
-            className="rec-card"
-            style={{ "--i": index }}
-            role="button"
-            tabIndex={0}
-            aria-label={`Open ${section.label}, ${section.value} records`}
-            onClick={() => setTab(section.key)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                setTab(section.key);
-              }
-            }}
-          >
-            <span className="rec-card__icon" aria-hidden="true">{section.icon}</span>
-            <b className="rec-card__num">
-              <AnimatedNumber value={section.value} duration={900} />
-            </b>
-            <span className="rec-card__label">{section.label}</span>
-            <span className="rec-card__note">{section.note}</span>
-          </Tilt>
-        ))}
-      </div>
-
-      <div className="kpis">
-        {kpis.map((kpi, index) => (
-          <KpiCard key={kpi.label} {...kpi} delay={index * 60} spark={isStaff ? revenueSeries.map((point) => point.value) : undefined} />
-        ))}
-      </div>
-
-      <div className="grid-2">
-        <div className="panel">
+      {/* Revenue & Occupancy */}
+      <div className="grid-2" style={{ marginBottom: "24px" }}>
+        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
           <div className="panel__head">
             <div>
-              <h3>Revenue rhythm</h3>
-              <small>Booking value by month · last 6 months</small>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Revenue rhythm</h3>
+              <small style={{ color: "var(--text-soft)" }}>Booking value by month · last 6 months</small>
             </div>
             <span className="pill pill--gold">3D</span>
           </div>
           <BarChart3D items={revenueSeries} formatter={(value) => formatMoney(value)} />
-
-          <div className="toolbar" style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
-            <span className="pill pill--gold">
-              Peak month · {revenueSeries.reduce((best, point) => (point.value > best.value ? point : best), revenueSeries[0])?.label || "—"}
-            </span>
-            <span className="pill">
-              6-month total · {formatMoney(revenueSeries.reduce((sum, point) => sum + point.value, 0))}
-            </span>
-            <span className="pill">
-              Avg / month · {formatMoney(Math.round(revenueSeries.reduce((sum, point) => sum + point.value, 0) / 6))}
-            </span>
-          </div>
         </div>
-
-        <div className="stack">
+        <div className="stack" style={{ gap: "16px" }}>
           {isStaff ? (
-            <div className="panel">
+            <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
               <div className="panel__head">
                 <div>
-                  <h3>Occupancy</h3>
-                  <small>Live across the property</small>
+                  <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Occupancy</h3>
+                  <small style={{ color: "var(--text-soft)" }}>Live across the property</small>
                 </div>
               </div>
-              <OccupancyRing
-                pct={Number(stats?.occupancyRate ?? 0)}
-                occupied={Number(stats?.occupiedRooms ?? 0)}
-                total={Number(stats?.totalRooms ?? rooms.length)}
-              />
+              <OccupancyRing pct={Number(stats?.occupancyRate ?? 0)} occupied={Number(stats?.occupiedRooms ?? 0)} total={Number(stats?.totalRooms ?? rooms.length)} />
             </div>
           ) : null}
-
-          <div className="panel">
+          <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
             <div className="panel__head">
               <div>
-                <h3>Latest reservations</h3>
-                <small>{isStaff ? "Newest activity first" : "Your recent bookings"}</small>
+                <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Latest reservations</h3>
+                <small style={{ color: "var(--text-soft)" }}>{isStaff ? "Newest activity first" : "Your recent bookings"}</small>
               </div>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setTab("bookings")}>
-                View all
-              </button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setTab("bookings")}>View all</button>
             </div>
-
             {myBookings.slice(0, 5).length === 0 ? (
               <Empty title="No bookings yet">Rooms page se pehli reservation karein.</Empty>
             ) : (
-              <div className="stack" style={{ gap: 12 }}>
+              <div style={{ display: "grid", gap: "12px" }}>
                 {myBookings.slice(0, 5).map((booking) => (
-                  <div key={booking._id} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", paddingBottom: 12, borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+                  <div key={booking._id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                     <div style={{ minWidth: 0 }}>
-                      <strong style={{ display: "block", fontSize: "0.92rem" }}>
-                        {isStaff ? guestName(booking) : roomLabel(booking)}
-                      </strong>
-                      <small className="cell-muted">
-                        {isStaff ? roomLabel(booking) : booking.confirmationCode} · {formatDate(booking.checkInDate)} → {formatDate(booking.checkOutDate)}
-                      </small>
+                      <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--text)" }}>{isStaff ? guestName(booking) : roomLabel(booking)}</strong>
+                      <small style={{ color: "var(--text-soft)" }}>{isStaff ? roomLabel(booking) : booking.confirmationCode} · {formatDate(booking.checkInDate)} → {formatDate(booking.checkOutDate)}</small>
                     </div>
                     <StatusPill value={booking.bookingStatus} />
                   </div>
@@ -533,60 +520,44 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid-2 grid-2--even">
-        <div className="panel">
+      {/* Room Status & Operations */}
+      <div className="grid-2 grid-2--even" style={{ marginBottom: "24px" }}>
+        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
           <div className="panel__head">
             <div>
-              <h3>Room status board</h3>
-              <small>Updated by reception &amp; housekeeping</small>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Room status board</h3>
+              <small style={{ color: "var(--text-soft)" }}>Updated by reception & housekeeping</small>
             </div>
           </div>
-          <div className="table-wrap">
-            <table className="data">
-              <tbody>
-                {["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"].map((status) => (
-                  <tr key={status}>
-                    <td style={{ width: "1%" }}><StatusPill value={status} /></td>
-                    <td className="cell-strong" style={{ textAlign: "right" }}>
-                      {rooms.filter((room) => room.status === status).length} rooms
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div style={{ display: "grid", gap: "8px", marginTop: "16px" }}>
+            {["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"].map((status) => (
+              <div key={status} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
+                <StatusPill value={status} />
+                <span style={{ fontWeight: "600", color: "var(--text)" }}>{rooms.filter((room) => room.status === status).length} rooms</span>
+              </div>
+            ))}
           </div>
         </div>
-
-        <div className="panel">
+        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
           <div className="panel__head">
             <div>
-              <h3>Operations queue</h3>
-              <small>Housekeeping &amp; maintenance</small>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Operations queue</h3>
+              <small style={{ color: "var(--text-soft)" }}>Housekeeping & maintenance</small>
             </div>
           </div>
-          <div className="table-wrap">
-            <table className="data">
-              <tbody>
-                <tr>
-                  <td>Open cleaning tasks</td>
-                  <td className="cell-strong" style={{ textAlign: "right" }}>
-                    {housekeeping.filter((task) => task.status !== "Completed").length}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Maintenance requests</td>
-                  <td className="cell-strong" style={{ textAlign: "right" }}>
-                    {maintenance.filter((item) => item.status !== "Resolved").length}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Unpaid invoices</td>
-                  <td className="cell-strong" style={{ textAlign: "right" }}>
-                    {invoices.filter((invoice) => invoice.paymentStatus !== "Paid").length}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div style={{ display: "grid", gap: "8px", marginTop: "16px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
+              <span style={{ color: "var(--text-soft)", fontSize: "0.85rem" }}>Open cleaning tasks</span>
+              <span style={{ fontWeight: "600", color: "var(--text)" }}>{housekeeping.filter((task) => task.status !== "Completed").length}</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
+              <span style={{ color: "var(--text-soft)", fontSize: "0.85rem" }}>Maintenance requests</span>
+              <span style={{ fontWeight: "600", color: "var(--text)" }}>{maintenance.filter((item) => item.status !== "Resolved").length}</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
+              <span style={{ color: "var(--text-soft)", fontSize: "0.85rem" }}>Unpaid invoices</span>
+              <span style={{ fontWeight: "600", color: "var(--text)" }}>{invoices.filter((invoice) => invoice.paymentStatus !== "Paid").length}</span>
+            </div>
           </div>
         </div>
       </div>
