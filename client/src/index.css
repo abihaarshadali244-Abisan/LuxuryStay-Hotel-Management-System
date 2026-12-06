@@ -529,6 +529,10 @@ code {
   color: #fcfaf6;
 }
 
+.nav__mobile-actions {
+  display: none;
+}
+
 /* ---------- hero ---------- */
 .hero {
   position: relative;
@@ -2629,13 +2633,23 @@ table.data tr:last-child td {
     border-color: var(--line);
   }
 
-  .nav__actions .btn--signin,
-  .nav__actions .theme-toggle {
+  .nav__actions .btn--sm {
     display: none;
   }
 
-  .nav__links.is-open ~ .nav__actions .theme-toggle {
+  .nav__actions .theme-toggle {
     display: inline-flex;
+  }
+
+  .nav__mobile-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .nav__mobile-actions .btn {
+    width: 100%;
   }
 
   .auth {

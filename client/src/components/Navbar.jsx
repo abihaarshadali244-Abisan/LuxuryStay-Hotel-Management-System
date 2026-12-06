@@ -52,6 +52,28 @@ export default function Navbar() {
               </NavLink>
             ),
           )}
+
+          <div className="nav__mobile-actions">
+            {user ? (
+              <>
+                <Link to="/rooms" className="btn btn--sm">
+                  Book a stay
+                </Link>
+                <button type="button" className="btn btn--sm" onClick={logout}>
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="btn btn--sm btn--signin">
+                  Sign in
+                </Link>
+                <Link to="/rooms" className="btn btn--sm">
+                  Book a stay
+                </Link>
+              </>
+            )}
+          </div>
         </nav>
 
         <div className="nav__actions">
