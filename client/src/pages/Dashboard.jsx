@@ -18,6 +18,8 @@ import {
   Empty,
   KpiCard,
   Loader,
+  LineChart,
+  LineChart2,
   Modal,
   OccupancyRing,
   ProgressBars,
@@ -431,6 +433,17 @@ export default function Dashboard() {
         </div>
         <div style={{ padding: "24px" }}>
           <BarChart3D items={revenueSeries} formatter={(value) => formatMoney(value)} style={{ height: 280 }} />
+      <div className="panel" style={{ marginBottom: "24px", borderRadius: "16px", border: "1px solid var(--line)", background: "var(--surface)" }}>
+        <div className="panel__head" style={{ padding: "16px 24px", borderBottom: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Bookings Trend</h3>
+            <small style={{ color: "var(--text-soft)", opacity: 0.8 }}>Monthly bookings count</small>
+          </div>
+        </div>
+        <div style={{ padding: "24px" }}>
+          <LineChart2 items={revenueSeries.map((item, i) => ({ label: item.label, value: myBookings.filter(b => new Date(b.createdAt || b.checkInDate).getMonth() === i).length })).sort((a, b) => a.label.localeCompare(b.label))} formatter={(value) => value} />
+        </div>
+      </div>
         </div>
       </div>
 

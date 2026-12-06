@@ -397,6 +397,76 @@ export function LineChart({ items = [], formatter = (value) => value }) {
 }
 
 
+/** Line chart for bookings count trends over time (e.g., monthly bookings) */
+export function LineChart2({ items = [], formatter = (value) => value }) {
+  const max = Math.max(...items.map((item) => item.value), 1);
+  const height = 140;
+  const width = 340;
+  const padding = 40;
+  const barWidth = 28;
+  const gap = 12;
+
+  const points = items.map((item, i) => {
+    const x = padding + i * (barWidth + gap) + barWidth / 2;
+    const y = height - (item.value / max) * (height - 60) - 20;
+    return { x, y, value: item.value, label: item.label || "Month " + (i + 1) };
+  });
+
+  const linePath = points.length > 1 ? points.map((p, i) => (i === 0 ? "M " + p.x + " " + p.y : "L " + p.x + " " + p.y)).join(" ") : "";
+  const areaPath = points.length > 0 ? "M " + points[0].x + " " + height + " " + points.map((p) => "L " + p.x + " " + p.y).join(" ") + " L " + points[points.length - 1].x + " " + height + " Z" : "";
+
+  return (
+    <div className="line-chart2" style={{ width: "100%", padding: "16px 0", overflow: "hidden" }}>
+      <svg height={height + 40} width={width} viewBox={"0 0 " + width + " " + (height + 40)} style={{ background: "var(--surface)", borderRadius: "12px", padding: "8px" }}>
+        <defs>
+          <linearGradient id="areaGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="var(--gold)" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="var(--gold)" stopOpacity="0.1" />
+          </linearGradient>
+        </defs>
+        <path d={areaPath} fill="url(#areaGrad2)" />
+        <path
+          d={linePath}
+          fill="none"
+          stroke="var(--gold)"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {points.map((p, i) => (
+          <g key={i}>
+            <circle cx={p.x} cy={p.y} r={6} fill="var(--gold)" stroke="var(--surface)" strokeWidth={2} />
+            <text
+              x={p.x}
+              y={p.y - 14}
+              textAnchor="middle"
+              fontFamily="var(--font)"
+              fontSize="10"
+              fill="var(--gold)"
+              style={{ fontWeight: 600 }}
+            >
+              {formatter(p.value)}
+            </text>
+            <text
+              x={p.x}
+              y={height + 16}
+              textAnchor="middle"
+              fontFamily="var(--font)"
+              fontSize="9"
+              fill="var(--text-soft)"
+            >
+              {p.label}
+            </text>
+          </g>
+        ))}
+        <g>
+          <line x1={padding} y1={height} x2={width - padding} y2={height} stroke="var(--line)" strokeWidth={1} />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export function OccupancyRing({ pct = 0, occupied = 0, total = 0 }) {
   const value = Math.max(0, Math.min(100, Number(pct) || 0));
 
