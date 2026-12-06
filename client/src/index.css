@@ -2580,6 +2580,30 @@ table.data tr:last-child td {
     place-items: center;
   }
 
+  /* Mobile nav always dark, matching dark mode */
+  .nav,
+  .nav.is-stuck {
+    background: #0c3940;
+    border-bottom-color: rgba(186, 148, 88, 0.26);
+  }
+
+  .nav .brand,
+  .nav .brand small,
+  .nav .brand__mark,
+  .nav__toggle,
+  .nav .theme-toggle {
+    color: #fcfaf6;
+    border-color: rgba(252, 250, 246, 0.3);
+  }
+
+  .nav__links.is-open {
+    background: #0f444b;
+  }
+
+  .nav__links.is-open a {
+    color: #fcfaf6;
+  }
+
   .nav__actions .btn--signin,
   .nav__actions .theme-toggle {
     display: none;
