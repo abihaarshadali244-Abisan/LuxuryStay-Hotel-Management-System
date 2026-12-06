@@ -242,61 +242,24 @@ export function KpiCard({ label, value, note, icon, spark, delay = 0 }) {
 
 export function BarChart3D({ items = [], formatter = (value) => value }) {
   const max = Math.max(...items.map((item) => item.value), 1);
-  const barWidth = 18;
-  const gap = 12;
-  const totalWidth = items.length * (barWidth + gap);
 
   return (
-    <div role="img" aria-label="Monthly values" style={{ width: "100%", padding: "8px 0" }}>
-      <svg width="100%" height="220" viewBox={`0 0 ${totalWidth} 220`} style={{ overflow: "visible" }}>
-        <defs>
-          <linearGradient id="barGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="var(--gold)" />
-            <stop offset="100%" stopColor="var(--gold-bright)" />
-          </linearGradient>
-        </defs>
-        {items.map((item, i) => {
-          const height = Math.max((item.value / max) * 160, 4);
-          const x = i * (barWidth + gap) + gap / 2;
-          const barColor = item.color || "url(#barGrad)";
-          return (
-            <g key={item.label}>
-              <rect
-                x={x}
-                y={200 - height}
-                width={barWidth}
-                height={height}
-                fill={barColor}
-                rx={6}
-                ry={6}
-                style={{ transition: "all 0.3s ease" }}
-              />
-              <text
-                x={x + barWidth / 2}
-                y={218}
-                fontFamily="var(--font)"
-                fontSize="11"
-                fill="var(--text-soft)"
-                textAnchor="middle"
-                style={{ fontWeight: 500 }}
-              >
-                {item.label}
-              </text>
-              <text
-                x={x + barWidth / 2}
-                y={200 - height - 10}
-                fontFamily="var(--font)"
-                fontSize="11"
-                fill="var(--gold)"
-                textAnchor="middle"
-                style={{ fontWeight: 600 }}
-              >
-                {formatter(item.value)}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+    <div className="chart3d" role="img" aria-label="Monthly values">
+      {items.map((item) => {
+        const height = Math.max((item.value / max) * 100, 1.5);
+        return (
+          <div className="chart3d__bar" key={item.label}>
+            <div
+              className="chart3d__fill"
+              style={{ height: `${height}%`, transitionDelay: `${item.delay || 0}ms` }}
+              title={`${item.label}: ${formatter(item.value)}`}
+            >
+              <span className="chart3d__value">{formatter(item.value)}</span>
+            </div>
+            <div className="chart3d__label">{item.label}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
