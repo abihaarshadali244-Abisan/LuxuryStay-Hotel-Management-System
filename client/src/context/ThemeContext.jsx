@@ -46,17 +46,35 @@ export function useTheme() {
 export function ThemeToggle({ compact = false }) {
   const { theme, toggleTheme } = useTheme();
   const next = theme === "dark" ? "light" : "dark";
+  const isDark = theme === "dark";
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        className="theme-toggle theme-toggle--icon"
+        onClick={toggleTheme}
+        aria-label={`Switch to ${next} mode`}
+        title={`Switch to ${next} mode`}
+        data-theme-state={theme}
+      >
+        <span aria-hidden="true">{isDark ? "☀" : "☾"}</span>
+      </button>
+    );
+  }
 
   return (
     <button
       type="button"
-      className={`theme-toggle ${compact ? "theme-toggle--compact" : ""}`}
+      className="theme-toggle"
       onClick={toggleTheme}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
+      data-theme-state={theme}
     >
-      <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
-      {compact ? null : <span>{theme === "dark" ? "Light" : "Dark"}</span>}
+      <span className="theme-toggle__switch" aria-hidden="true">
+        <span className="theme-toggle__knob">{isDark ? "☀" : "☾"}</span>
+      </span>
     </button>
   );
 }
