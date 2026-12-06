@@ -77,7 +77,7 @@ export default function Navbar() {
         </nav>
 
         <div className="nav__actions">
-          <ThemeToggle />
+          <ThemeToggle compact />
           {user ? (
             <>
               {user.role === "admin" && (
