@@ -395,141 +395,73 @@ export default function Dashboard() {
 
   // ---------- views ----------
   const renderOverview = () => (
-    <div className="stack" style={{ background: "var(--bg-1)", padding: "16px 0" }}>
+    <div className="stack" style={{ background: "var(--bg-1)", padding: "24px 0" }}>
       {/* VIP Header */}
       <div style={{
         background: "linear-gradient(180deg, var(--surface-2), var(--surface))",
-        borderRadius: "20px", padding: "32px",
-        margin: "0 0 24px", border: "1px solid var(--line)",
-        boxShadow: "0 12px 40px rgba(0,0,0,0.3)"
+        borderRadius: "24px", padding: "40px 32px",
+        margin: "0 0 32px", border: "1px solid var(--line)",
+        boxShadow: "0 20px 60px rgba(0,0,0,0.4)"
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "20px", flex: 1 }}>
           <div style={{
-            width: 48, height: 48,
+            width: 56, height: 56,
             background: "linear-gradient(135deg, var(--gold-bright), var(--gold))",
-            borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: "1.4rem", color: "var(--text)", boxShadow: "0 4px 15px rgba(252, 148, 88, 0.4)"
+            borderRadius: "16px", display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: "1.5rem", color: "var(--text)", boxShadow: "0 4px 15px rgba(252, 148, 88, 0.4)"
           }}>Hôtel</div>
           <div>
-            <h1 style={{ margin: 0, fontSize: "2rem", fontWeight: "700", color: "var(--text)", letterSpacing: "-0.02em" }}>Dashboard</h1>
-            <p style={{ margin: "4px 0 0", color: "var(--text-soft)", fontSize: "0.9rem" }}>LuxuryStay Hotel Management</p>
+            <h1 style={{ margin: "0", fontSize: "2.4rem", fontWeight: "800", color: "var(--text)", letterSpacing: "-0.02em" }}>Dashboard</h1>
+            <p style={{ margin: "6px 0 0", color: "var(--text-soft)", fontSize: "1rem" }}>LuxuryStay Hotel Management</p>
           </div>
-          <div style={{ marginLeft: "auto", padding: "6px 14px", background: "rgba(252, 250, 246, 0.1)", borderRadius: "16px", border: "1px solid rgba(252, 250, 246, 0.2)", fontSize: "0.7rem", fontWeight: "600", color: "var(--gold)" }}>VIP Dashboard</div>
+          <div style={{ marginLeft: "auto", padding: "8px 16px", background: "rgba(252, 250, 246, 0.1)", borderRadius: "20px", border: "1px solid rgba(252, 250, 246, 0.2)", fontSize: "0.75rem", fontWeight: "600", color: "var(--gold)" }}>VIP Control Panel</div>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <div className="kpis" style={{ marginBottom: "24px" }}>
+      <div className="kpis" style={{ marginBottom: "32px" }}>
         {kpis.map((kpi, index) => (
           <div key={kpi.label} style={{
-            background: "var(--surface)", borderRadius: "16px", padding: "24px",
-            border: "1px solid var(--line)", transition: "all 0.3s ease", cursor: "pointer",
-            position: "relative", overflow: "hidden"
-          }} onMouseOver={(e) => { e.currentTarget.style.borderColor = "var(--gold)"; e.currentTarget.style.transform = "translateY(-4px)"; }}
-             onMouseOut={(e) => { e.currentTarget.style.borderColor = "var(--line)"; e.currentTarget.style.transform = "translateY(0)"; }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "12px" }}>
-              <span style={{ width: 40, height: 40, background: "linear-gradient(135deg, var(--gold-bright), var(--gold))", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.2rem", color: "var(--text)" }}>{kpi.icon}</span>
+            background: "var(--surface)", borderRadius: "18px", padding: "28px 24px",
+            border: "1px solid var(--line)", transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)", cursor: "pointer",
+            position: "relative", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,0.3)"
+          }} onMouseOver={(e) => { e.currentTarget.style.transform = "translateY(-6px) scale(1.02)"; e.currentTarget.style.boxShadow = "0 20px 40px rgba(252, 245, 236, 0.3)"; e.currentTarget.style.borderColor = "var(--gold)"; }}
+             onMouseOut={(e) => { e.currentTarget.style.transform = "translateY(0) scale(1)"; e.currentTarget.style.boxShadow = "none"; e.currentTarget.style.borderColor = "var(--line)"; }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "14px" }}>
+              <div style={{ width: 44, height: 44, background: "rgba(252, 245, 236, 0.12)", borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.4rem", color: "var(--gold)", border: "1px solid rgba(252, 245, 236, 0.3)" }}>
+                {kpi.icon}
+              </div>
               <div>
-                <h4 style={{ margin: "0 0 4px", fontSize: "0.8rem", fontWeight: "500", color: "var(--text-soft)" }}>{kpi.label}</h4>
-                <p style={{ margin: 0, fontSize: "1.4rem", fontWeight: "700", color: "var(--text)" }}>{kpi.value}</p>
+                <h4 style={{ margin: "0 0 4px", fontSize: "0.85rem", fontWeight: "500", color: "var(--text-soft)" }}>{kpi.label}</h4>
+                <p style={{ margin: 0, fontSize: "1.6rem", fontWeight: "700", color: "var(--text)" }}>{kpi.value}</p>
               </div>
             </div>
-            {kpi.note && <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-soft)" }}>{kpi.note}</p>}
+            {kpi.note && <p style={{ margin: "8px 0 0", fontSize: "0.8rem", color: "var(--text-soft)", opacity: 0.8 }}>{kpi.note}</p>}
           </div>
         ))}
       </div>
 
-      {/* Record Book */}
-      <div className="panel" style={{ marginBottom: "24px", borderRadius: "16px", border: "1px solid var(--line)" }}>
-        <div className="panel__head">
-          <div>
-            <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Record book</h3>
-            <small style={{ color: "var(--text-soft)" }}>Every dashboard section, counted live</small>
+      {/* Revenue Chart */}
+      <div className="panel" style={{ marginBottom: "24px", borderRadius: "20px", border: "1px solid var(--line)", background: "var(--surface)" }}>
+        <div className="panel__head" style={{ padding: "16px 24px", borderBottom: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: "500", color: "var(--text)" }}>Revenue & Occupancy</h3>
+            <small style={{ color: "var(--text-soft)", opacity: 0.8 }}>Last 6 months performance</small>
           </div>
-          <span className="pill pill--gold">3D · live</span>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "12px", marginTop: "16px" }}>
-          {recordSections.map((section, index) => (
-            <div key={section.key} style={{
-              background: "var(--surface-2)", borderRadius: "12px", padding: "16px",
-              border: "1px solid var(--line)", transition: "all 0.3s ease", cursor: "pointer"
-            }} onMouseOver={(e) => { e.currentTarget.style.borderColor = "var(--gold)"; e.currentTarget.style.transform = "translateY(-2px)"; }}
-               onMouseOut={(e) => { e.currentTarget.style.borderColor = "var(--line)"; e.currentTarget.style.transform = "translateY(0)"; }}
-               onClick={() => setTab(section.key)}>
-              <div style={{ width: 32, height: 32, background: "rgba(186, 148, 88, 0.1)", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "8px" }}>
-                <span style={{ fontSize: "1rem", color: "var(--gold)" }}>{section.icon}</span>
-              </div>
-              <strong style={{ fontSize: "1.2rem", fontWeight: "700", color: "var(--text)", display: "block" }}>
-                <AnimatedNumber value={section.value} duration={900} />
-              </strong>
-              <span style={{ fontSize: "0.7rem", color: "var(--text-soft)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{section.label}</span>
-              {section.note && <p style={{ margin: "4px 0 0", fontSize: "0.6rem", color: "var(--text-soft)" }}>{section.note}</p>}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Revenue & Occupancy */}
-      <div className="grid-2" style={{ marginBottom: "24px" }}>
-        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
-          <div className="panel__head">
-            <div>
-              <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Revenue rhythm</h3>
-              <small style={{ color: "var(--text-soft)" }}>Booking value by month · last 6 months</small>
-            </div>
-            <span className="pill pill--gold">3D</span>
-          </div>
-          <BarChart3D items={revenueSeries} formatter={(value) => formatMoney(value)} />
-        </div>
-        <div className="stack" style={{ gap: "16px" }}>
-          {isStaff ? (
-            <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
-              <div className="panel__head">
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Occupancy</h3>
-                  <small style={{ color: "var(--text-soft)" }}>Live across the property</small>
-                </div>
-              </div>
-              <OccupancyRing pct={Number(stats?.occupancyRate ?? 0)} occupied={Number(stats?.occupiedRooms ?? 0)} total={Number(stats?.totalRooms ?? rooms.length)} />
-            </div>
-          ) : null}
-          <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
-            <div className="panel__head">
-              <div>
-                <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Latest reservations</h3>
-                <small style={{ color: "var(--text-soft)" }}>{isStaff ? "Newest activity first" : "Your recent bookings"}</small>
-              </div>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setTab("bookings")}>View all</button>
-            </div>
-            {myBookings.slice(0, 5).length === 0 ? (
-              <Empty title="No bookings yet">Rooms page se pehli reservation karein.</Empty>
-            ) : (
-              <div style={{ display: "grid", gap: "12px" }}>
-                {myBookings.slice(0, 5).map((booking) => (
-                  <div key={booking._id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--text)" }}>{isStaff ? guestName(booking) : roomLabel(booking)}</strong>
-                      <small style={{ color: "var(--text-soft)" }}>{isStaff ? roomLabel(booking) : booking.confirmationCode} · {formatDate(booking.checkInDate)} → {formatDate(booking.checkOutDate)}</small>
-                    </div>
-                    <StatusPill value={booking.bookingStatus} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+        <div style={{ padding: "24px" }}>
+          <BarChart3D items={revenueSeries} formatter={(value) => formatMoney(value)} style={{ height: 280 }} />
         </div>
       </div>
 
       {/* Room Status & Operations */}
-      <div className="grid-2 grid-2--even" style={{ marginBottom: "24px" }}>
-        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
-          <div className="panel__head">
-            <div>
-              <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Room status board</h3>
-              <small style={{ color: "var(--text-soft)" }}>Updated by reception & housekeeping</small>
-            </div>
+      <div className="grid-2" style={{ marginBottom: "24px" }}>
+        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)", background: "var(--surface)" }}>
+          <div className="panel__head" style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Room Status Board</h3>
+            <small style={{ color: "var(--text-soft)" }}>Updated by reception & housekeeping</small>
           </div>
-          <div style={{ display: "grid", gap: "8px", marginTop: "16px" }}>
+          <div style={{ display: "grid", gap: "8px", marginTop: "16px", padding: "0 16px 16px" }}>
             {["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"].map((status) => (
               <div key={status} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
                 <StatusPill value={status} />
@@ -538,14 +470,12 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
-        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)" }}>
-          <div className="panel__head">
-            <div>
-              <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Operations queue</h3>
-              <small style={{ color: "var(--text-soft)" }}>Housekeeping & maintenance</small>
-            </div>
+        <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)", background: "var(--surface)" }}>
+          <div className="panel__head" style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Operations Queue</h3>
+            <small style={{ color: "var(--text-soft)" }}>Housekeeping & maintenance</small>
           </div>
-          <div style={{ display: "grid", gap: "8px", marginTop: "16px" }}>
+          <div style={{ display: "grid", gap: "8px", marginTop: "16px", padding: "0 16px 16px" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
               <span style={{ color: "var(--text-soft)", fontSize: "0.85rem" }}>Open cleaning tasks</span>
               <span style={{ fontWeight: "600", color: "var(--text)" }}>{housekeeping.filter((task) => task.status !== "Completed").length}</span>
@@ -561,10 +491,38 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
-    </div>
-  );
 
-  const renderBookings = () => {
+      {/* Latest Reservations */}
+      <div className="panel" style={{ marginBottom: "24px", borderRadius: "20px", border: "1px solid var(--line)", background: "var(--surface)" }}>
+        <div className="panel__head" style={{ padding: "16px 24px", borderBottom: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: "500", color: "var(--text)" }}>Latest Reservations</h3>
+            <small style={{ color: "var(--text-soft)", opacity: 0.8 }}>(click to view all)</small>
+          </div>
+        </div>
+        <div style={{ padding: "24px" }}>
+          {myBookings.slice(0, 5).length === 0 ? (
+            <p style={{ color: "var(--text-soft)", fontSize: "0.95rem" }}>No bookings yet. Rooms page se pehli reservation karein.</p>
+          ) : (
+            <div style={{ display: "grid", gap: "16px" }}>
+              {myBookings.slice(0, 5).map((booking) => (
+                <div key={booking._id} style={{ display: "flex", gap: "16px", padding: "16px 0", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+                  <div style={{ width: 56, height: 56, borderRadius: "16px", background: "linear-gradient(135deg, var(--surface-2), var(--surface))", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <span style={{ fontSize: "2rem", color: "var(--gold)" }}>{booking?.room?.roomType ? booking.room.roomType.substring(0,2) : "R"}</span>
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <strong style={{ fontSize: "0.95rem", color: "var(--text)", display: "block" }}>{isStaff ? guestName(booking) : roomLabel(booking)}</strong>
+                    <small style={{ color: "var(--text-soft)", fontSize: "0.75rem" }}>{isStaff ? roomLabel(booking) : booking.confirmationCode} · {formatDate(booking.checkInDate)} → {formatDate(booking.checkOutDate)}</small>
+                  </div>
+                  <StatusPill value={booking.bookingStatus} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );  const renderBookings = () => {
     const rows = bookings.map((booking) => {
       const canManage =
         (canFrontDesk && ["Pending", "Confirmed"].includes(booking.bookingStatus)) ||
