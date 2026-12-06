@@ -2,47 +2,43 @@ import express from "express";
 
 import {
     createInvoice,
-    getAllInvoices,
     getInvoiceById,
+    getInvoicesByGuest,
+    getAllInvoices,
     updateInvoicePayment,
-    cancelInvoice,
-    emailInvoice,
-    printInvoice,
 } from "../controllers/invoiceController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
-import { authorizeRoles } from "../middleware/adminMiddleware.js";
-import { validateObjectId } from "../middleware/validateMiddleware.js";
+import adminMiddleware, { authorizeRoles } from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-const billingStaff = authorizeRoles("admin", "manager", "receptionist");
+// Create invoice for a booking (Admin, Manager)
+// router.post("/", authMiddleware, adminMiddleware, createInvoice);
 
-// Create invoice (Admin / Manager / Receptionist)
-router.post("/", authMiddleware, billingStaff, createInvoice);
-
-// Get all invoices (Staff gets all; Guest gets own)
-router.get("/", authMiddleware, getAllInvoices);
-
-// Get single invoice
-router.get("/:id", authMiddleware, validateObjectId(), getInvoiceById);
-
-// Update invoice payment (Admin / Manager / Receptionist)
-router.put("/:id/payment", authMiddleware, billingStaff, validateObjectId(), updateInvoicePayment);
-
-// Cancel invoice (Admin / Manager)
-router.put(
-    "/:id/cancel",
+ // Get single invoice (Guest can view own, Admin/Manager can view any)
+router.get(
+    "/:id",
     authMiddleware,
-    authorizeRoles("admin", "manager"),
-    validateObjectId(),
-    cancelInvoice
+    getInvoiceById
 );
 
-// Send Invoice Email (Admin / Manager / Receptionist)
-router.post("/:id/email", authMiddleware, billingStaff, validateObjectId(), emailInvoice);
+// Get invoices by guest (Guest can view own, Admin/Manager can view any)
+router.get(
+    "/guest/:guestId",
+    authMiddleware,
+    getInvoicesByGuest
+);
 
-// Print / Download Invoice PDF
-router.get("/:id/print", authMiddleware, validateObjectId(), printInvoice);
+// Get all invoices (Admin only)
+router.get(
+    "/",
+    authMiddleware,
+    adminMiddleware,
+    getAllInvoices
+);
+
+// Update invoice payment status (Admin, Manager)
+// router.patch("/:id/payment", authMiddleware, adminMiddleware, updateInvoicePaymentStatus);
 
 export default router;

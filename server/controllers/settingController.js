@@ -105,6 +105,30 @@ export const updateSettings = async (req, res) => {
 // TRIGGER DATABASE BACKUP (ADMIN)
 // ========================================
 
+export const createSettingBackup = async (req, res) => {
+    try {
+        const backup = await createDatabaseBackup();
+        res.status(201).json({
+            success: true,
+            message: "Setting backup created successfully!",
+            backup: {
+                fileName: backup.fileName,
+                collectionsCount: backup.collectionsCount,
+                createdAt: backup.createdAt,
+            },
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Failed to create setting backup!",
+            error: error.message,
+        });
+    }
+};
+
+// ========================================
+// TRIGGER DATABASE BACKUP (ADMIN)
+// ========================================
 export const triggerBackup = async (req, res) => {
     try {
         const backup = await createDatabaseBackup();
@@ -129,8 +153,7 @@ export const triggerBackup = async (req, res) => {
 // ========================================
 // LIST DATABASE BACKUPS (ADMIN)
 // ========================================
-
-export const getBackups = async (req, res) => {
+export const listBackups = async (req, res) => {
     try {
         const backups = listDatabaseBackups();
         res.status(200).json({
@@ -146,3 +169,4 @@ export const getBackups = async (req, res) => {
         });
     }
 };
+

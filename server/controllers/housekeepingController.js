@@ -1,68 +1,69 @@
+// ========================================
+// LUXURYSTAY - HOUSEKEEPING CONTROLLER
+// ========================================
+
 import Housekeeping from "../models/Housekeeping.js";
 import Room from "../models/Room.js";
+import Booking from "../models/Booking.js";
 import Staff from "../models/Staff.js";
-import { notifyRoles, notifyUser } from "../utils/notificationHelper.js";
+import { authorizeRoles } from "../middleware/adminMiddleware.js";
 
-// CREATE HOUSEKEEPING TASK
-export const createTask = async (req, res) => {
+const STAFF_ROLES = ["admin", "manager", "receptionist"];
+
+// ========================================
+// 1. CREATE HOUSEKEEPING TASK
+// ========================================
+
+export const createHousekeepingTask = async (req, res) => {
     try {
-        const {
-            room,
-            assignedStaff,
-            taskType,
-            priority,
-            notes,
-            scheduledDate,
-            markRoomCleaning,
-        } = req.body;
+        const { room, taskType, priority, notes } = req.body;
 
-        const roomExists = await Room.findById(room);
-
-        if (!roomExists) {
-            return res.status(404).json({
+        if (!room || !taskType) {
+            return res.status(400).json({
                 success: false,
-                message: "Room not found!",
+                message: "Room and task type are required.",
             });
         }
 
-        let staffMember = null;
-        if (assignedStaff) {
-            staffMember = await Staff.findById(assignedStaff);
+        // Check if room exists
+        const roomExists = await Room.findById(room);
+        if (!roomExists) {
+            return res.status(404).json({
+                success: false,
+                message: "Room not found.",
+            });
+        }
 
-            if (!staffMember) {
-                return res.status(404).json({
-                    success: false,
-                    message: "Staff member not found!",
-                });
-            }
+        // Check if room is already has pending task
+        const existingTask = await Housekeeping.findOne({
+            room,
+            status: { $in: ["Pending", "In Progress"] },
+        });
+
+        if (existingTask) {
+            return res.status(400).json({
+                success: false,
+                message: "Room already has a pending housekeeping task.",
+            });
         }
 
         const task = await Housekeeping.create({
             room,
-            assignedStaff,
             taskType,
-            priority,
-            notes,
-            scheduledDate,
+            priority: priority || "Medium",
+            notes: notes || "",
+            status: "Pending",
+            assignedStaff: req.user?.id || undefined,
         });
 
-        if (markRoomCleaning && roomExists.status === "Available") {
-            roomExists.status = "Cleaning";
-            await roomExists.save();
-        }
-
-        if (staffMember?.user) {
-            await notifyUser({
-                recipient: staffMember.user,
-                title: "New Housekeeping Task Assigned",
-                message: `Room ${roomExists.roomNumber}: ${task.taskType} (${task.priority} priority).`,
-                type: "Housekeeping",
-                priority: task.priority === "High" ? "High" : "Normal",
-                relatedModel: "Housekeeping",
-                relatedId: task._id,
-                createdBy: req.user.id,
-            });
-        }
+        // Notify staff
+        await authorizeRoles("admin", "manager", "receptionist")({
+            req,
+            res,
+            next: async () => {
+                // Could send notification here
+            },
+        });
 
         res.status(201).json({
             success: true,
@@ -77,23 +78,24 @@ export const createTask = async (req, res) => {
     }
 };
 
-// GET ALL HOUSEKEEPING TASKS (with optional filters)
-export const getAllTasks = async (req, res) => {
+// ========================================
+// 2. GET ALL HOUSEKEEPING TASKS
+// ========================================
+
+export const getAllHousekeepingTasks = async (req, res) => {
     try {
+        const { status, taskType, priority, room, assignedStaff } = req.query;
         const filter = {};
-        if (req.query.status) filter.status = req.query.status;
-        if (req.query.priority) filter.priority = req.query.priority;
-        if (req.query.taskType) filter.taskType = req.query.taskType;
-        if (req.query.room) filter.room = req.query.room;
-        if (req.query.assignedStaff) filter.assignedStaff = req.query.assignedStaff;
-        if (req.query.myTasks === "true") {
-            const myStaff = await Staff.findOne({ user: req.user.id }).select("_id").lean();
-            filter.assignedStaff = myStaff ? myStaff._id : null;
-        }
+
+        if (status) filter.status = status;
+        if (taskType) filter.taskType = taskType;
+        if (priority) filter.priority = priority;
+        if (room) filter.room = room;
+        if (assignedStaff) filter.assignedStaff = assignedStaff;
 
         const tasks = await Housekeeping.find(filter)
-            .populate("room")
-            .populate("assignedStaff")
+            .populate("room", "roomNumber roomType")
+            .populate("assignedStaff", "fullName role")
             .sort({ createdAt: -1 });
 
         res.status(200).json({
@@ -109,12 +111,15 @@ export const getAllTasks = async (req, res) => {
     }
 };
 
-// GET SINGLE TASK
-export const getTaskById = async (req, res) => {
+// ========================================
+// 3. GET SINGLE HOUSEKEEPING TASK
+// ========================================
+
+export const getHousekeepingTaskById = async (req, res) => {
     try {
         const task = await Housekeeping.findById(req.params.id)
-            .populate("room")
-            .populate("assignedStaff");
+            .populate("room", "roomNumber roomType")
+            .populate("assignedStaff", "fullName role");
 
         if (!task) {
             return res.status(404).json({
@@ -135,41 +140,15 @@ export const getTaskById = async (req, res) => {
     }
 };
 
-// UPDATE TASK
-export const updateTask = async (req, res) => {
+// ========================================
+// 4. UPDATE HOUSEKEEPING TASK STATUS
+// ========================================
+
+export const updateHousekeepingTask = async (req, res) => {
     try {
-        const allowedFields = [
-            "assignedStaff",
-            "taskType",
-            "status",
-            "priority",
-            "notes",
-            "scheduledDate",
-        ];
-        const updateData = {};
-        allowedFields.forEach((field) => {
-            if (req.body[field] !== undefined) {
-                updateData[field] = req.body[field];
-            }
-        });
+        const { status, notes } = req.body;
 
-        if (updateData.status === "Completed") {
-            updateData.completedAt = new Date();
-        } else if (updateData.status && updateData.status !== "Completed") {
-            updateData.completedAt = null;
-        }
-
-        const task = await Housekeeping.findByIdAndUpdate(
-            req.params.id,
-            { $set: updateData },
-            {
-                returnDocument: "after",
-                runValidators: true,
-            }
-        )
-            .populate("room")
-            .populate("assignedStaff");
-
+        const task = await Housekeeping.findById(req.params.id);
         if (!task) {
             return res.status(404).json({
                 success: false,
@@ -177,14 +156,19 @@ export const updateTask = async (req, res) => {
             });
         }
 
-        if (updateData.status === "Completed" && task.room?.status === "Cleaning") {
-            await Room.findByIdAndUpdate(task.room._id, { status: "Available" });
-            task.room.status = "Available";
+        task.status = status || task.status;
+        if (status === "Completed") {
+            task.completedAt = new Date();
         }
+        if (notes !== undefined) {
+            task.notes = notes;
+        }
+
+        await task.save();
 
         res.status(200).json({
             success: true,
-            message: "Housekeeping task updated successfully!",
+            message: `Task status updated to ${task.status}!`,
             task,
         });
     } catch (error) {
@@ -195,23 +179,15 @@ export const updateTask = async (req, res) => {
     }
 };
 
-// COMPLETE TASK (auto-marks Cleaning room as Available)
-export const completeTask = async (req, res) => {
-    try {
-        const task = await Housekeeping.findByIdAndUpdate(
-            req.params.id,
-            {
-                status: "Completed",
-                completedAt: new Date(),
-            },
-            {
-                returnDocument: "after",
-                runValidators: true,
-            }
-        )
-            .populate("room")
-            .populate("assignedStaff");
+// ========================================
+// 5. ASSIGN STAFF TO TASK
+// ========================================
 
+export const assignStaffToTask = async (req, res) => {
+    try {
+        const { assignedStaff } = req.body;
+
+        const task = await Housekeeping.findById(req.params.id);
         if (!task) {
             return res.status(404).json({
                 success: false,
@@ -219,24 +195,12 @@ export const completeTask = async (req, res) => {
             });
         }
 
-        if (task.room && task.room.status === "Cleaning") {
-            await Room.findByIdAndUpdate(task.room._id, { status: "Available" });
-            task.room.status = "Available";
-        }
-
-        await notifyRoles({
-            roles: ["admin", "manager", "receptionist"],
-            title: "Housekeeping Task Completed",
-            message: `Room ${task.room?.roomNumber || ""} ${task.taskType} completed.`,
-            type: "Housekeeping",
-            relatedModel: "Housekeeping",
-            relatedId: task._id,
-            createdBy: req.user.id,
-        });
+        task.assignedStaff = assignedStaff || task.assignedStaff;
+        await task.save();
 
         res.status(200).json({
             success: true,
-            message: "Housekeeping task completed successfully!",
+            message: "Staff assigned to task successfully!",
             task,
         });
     } catch (error) {
@@ -247,21 +211,65 @@ export const completeTask = async (req, res) => {
     }
 };
 
-// DELETE TASK
-export const deleteTask = async (req, res) => {
-    try {
-        const task = await Housekeeping.findByIdAndDelete(req.params.id);
+// ========================================
+// 6. AUTO-GENERATE CLEANING TASK ON CHECK-OUT
+// ========================================
 
-        if (!task) {
+export const autoGenerateCleaningTask = async (req, res) => {
+    try {
+        const bookingId = req.params.bookingId;
+
+        const booking = await Booking.findById(bookingId);
+        if (!booking) {
             return res.status(404).json({
                 success: false,
-                message: "Housekeeping task not found!",
+                message: "Booking not found!",
             });
         }
 
-        res.status(200).json({
+        if (booking.bookingStatus !== "Checked-Out") {
+            return res.status(400).json({
+                success: false,
+                message: "Task only generates on check-out.",
+            });
+        }
+
+        // Check if task already exists
+        const existingTask = await Housekeeping.findOne({
+            room: booking.room,
+            taskType: "Cleaning",
+            status: { $in: ["Pending", "In Progress"] },
+        });
+
+        if (existingTask) {
+            return res.status(200).json({
+                success: true,
+                message: "Cleaning task already exists.",
+                task: existingTask,
+            });
+        }
+
+        // Get the room
+        const room = await Room.findById(booking.room);
+        if (!room) {
+            return res.status(404).json({
+                success: false,
+                message: "Room not found!",
+            });
+        }
+
+        const task = await Housekeeping.create({
+            room: booking.room,
+            taskType: "Cleaning",
+            priority: "High",
+            notes: `Auto-scheduled post-checkout cleaning for Booking #${booking._id}`,
+            status: "Pending",
+        });
+
+        res.status(201).json({
             success: true,
-            message: "Housekeeping task deleted successfully!",
+            message: "Cleaning task auto-generated successfully!",
+            task,
         });
     } catch (error) {
         res.status(500).json({
@@ -269,4 +277,13 @@ export const deleteTask = async (req, res) => {
             message: error.message,
         });
     }
+};
+
+export default {
+    createHousekeepingTask,
+    getAllHousekeepingTasks,
+    getHousekeepingTaskById,
+    updateHousekeepingTask,
+    assignStaffToTask,
+    autoGenerateCleaningTask,
 };

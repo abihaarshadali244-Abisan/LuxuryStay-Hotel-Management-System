@@ -1,46 +1,64 @@
-// ========================================
-// LUXURYSTAY - MAINTENANCE ROUTES
-// ========================================
-
 import express from "express";
 
 import {
-    createMaintenance,
-    getAllMaintenance,
+    createMaintenanceRequest,
+    getAllMaintenanceRequests,
     getMaintenanceById,
-    assignMaintenance,
     updateMaintenanceStatus,
-    deleteMaintenance,
+    assignMaintenanceToStaff,
+    getMaintenanceByRoom,
 } from "../controllers/maintenanceController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
 import adminMiddleware, { authorizeRoles } from "../middleware/adminMiddleware.js";
-import { validateObjectId } from "../middleware/validateMiddleware.js";
 
 const router = express.Router();
 
-// Guest / Staff / Admin can create maintenance request
-router.post("/", authMiddleware, createMaintenance);
+// Create maintenance request (Guest, Staff, Admin)
+router.post(
+    "/",
+    authMiddleware,
+    createMaintenanceRequest
+);
 
-// Authenticated users can view permitted requests
-router.get("/", authMiddleware, getAllMaintenance);
+// Get all maintenance requests (Admin, Manager, Staff)
+router.get(
+    "/",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist", "staff"),
+    getAllMaintenanceRequests
+);
 
-// View one maintenance request
-router.get("/:id", authMiddleware, validateObjectId(), getMaintenanceById);
+// Get single maintenance request (Admin, Manager)
+router.get(
+    "/:id",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    getMaintenanceById
+);
 
-// Admin or Manager can assign tasks
-router.put(
+// Update maintenance status (Admin, Manager only)
+router.patch(
+    "/:id/status",
+    authMiddleware,
+    authorizeRoles("admin", "manager"),
+    updateMaintenanceStatus
+);
+
+// Assign maintenance to staff (Admin, Manager only)
+router.patch(
     "/:id/assign",
     authMiddleware,
     authorizeRoles("admin", "manager"),
-    validateObjectId(),
-    assignMaintenance
+    assignMaintenanceToStaff
 );
 
-// Admin, manager or assigned staff can update status
-router.put("/:id/status", authMiddleware, validateObjectId(), updateMaintenanceStatus);
-
-// Only admin can delete requests
-router.delete("/:id", authMiddleware, adminMiddleware, validateObjectId(), deleteMaintenance);
+// Get maintenance by room (Admin, Manager, Staff)
+router.get(
+    "/room/:roomId",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist", "staff"),
+    getMaintenanceByRoom
+);
 
 export default router;

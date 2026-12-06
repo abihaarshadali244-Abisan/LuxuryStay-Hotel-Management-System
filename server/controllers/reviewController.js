@@ -1,61 +1,56 @@
-import Review from "../models/Review.js";
-import Room from "../models/Room.js";
-import Booking from "../models/Booking.js";
+// ========================================
+// LUXURYSTAY - REVIEW CONTROLLER
+// ========================================
 
-// Create Review
+import Review from "../models/Review.js";
+import Booking from "../models/Booking.js";
+import Room from "../models/Room.js";
+import User from "../models/User.js";
+import { authorizeRoles } from "../middleware/adminMiddleware.js";
+
+// ========================================
+// 1. CREATE REVIEW
+// ========================================
+
 export const createReview = async (req, res) => {
     try {
-        const { room, roomType, rating, comment, category, phone, numberOfGuests, booking } = req.body;
+        const { room, rating, comment, category } = req.body;
 
-        if (room) {
-            const roomExists = await Room.findById(room);
-            if (!roomExists) {
-                return res.status(404).json({
-                    success: false,
-                    message: "Room not found!",
-                });
-            }
+        if (!room || !rating || rating < 1 || rating > 5 || !comment) {
+            return res.status(400).json({
+                success: false,
+                message: "Room, rating (1-5), and comment are required.",
+            });
         }
 
-        let checkInDate = null;
-        let checkOutDate = null;
-        let resolvedRoom = room || null;
-        let resolvedGuests = numberOfGuests || 1;
+        // Check if room exists
+        const roomExists = await Room.findById(room);
+        if (!roomExists) {
+            return res.status(404).json({
+                success: false,
+                message: "Room not found.",
+            });
+        }
 
-        if (booking) {
-            const b = await Booking.findById(booking);
-            if (!b) {
-                return res.status(404).json({ success: false, message: "Booking not found!" });
-            }
-            if (b.guest.toString() !== req.user.id) {
-                return res.status(403).json({ success: false, message: "You can only review your own stay." });
-            }
-            if (b.bookingStatus !== "Checked-Out") {
-                return res.status(400).json({ success: false, message: "You can review only after checkout." });
-            }
-            // prevent duplicate review for same booking
-            const existing = await Review.findOne({ booking: b._id });
-            if (existing) {
-                return res.status(409).json({ success: false, message: "You already reviewed this stay." });
-            }
-            checkInDate = b.checkInDate;
-            checkOutDate = b.checkedOutAt || b.checkOutDate;
-            resolvedRoom = b.room;
-            resolvedGuests = (b.adults || 1) + (b.children || 0);
+        // Check if user has already reviewed this room
+        const existingReview = await Review.findOne({
+            user: req.user.id,
+            room: room,
+        });
+
+        if (existingReview) {
+            return res.status(409).json({
+                success: false,
+                message: "You have already reviewed this room.",
+            });
         }
 
         const review = await Review.create({
             user: req.user.id,
-            room: resolvedRoom,
-            roomType: roomType || "",
-            booking: booking || null,
+            room,
             rating,
             comment,
-            category,
-            phone: phone || "",
-            numberOfGuests: resolvedGuests,
-            checkInDate,
-            checkOutDate,
+            category: category || "Hotel",
         });
 
         res.status(201).json({
@@ -64,25 +59,39 @@ export const createReview = async (req, res) => {
             review,
         });
     } catch (error) {
-        res.status(400).json({
+        res.status(500).json({
             success: false,
             message: error.message,
         });
     }
 };
 
-// Get All Reviews
-export const getAllReviews = async (req, res) => {
-    try {
-        const filter = {};
-        if (req.query.category) filter.category = req.query.category;
-        if (req.query.room) filter.room = req.query.room;
+// ========================================
+// 2. GET ALL REVIEWS FOR A ROOM
+// ========================================
 
-        const reviews = await Review.find(filter)
-            .populate("user", "fullName email phone avatar")
-            .populate("room", "roomNumber roomType images")
-            .populate("booking", "confirmationCode checkInDate checkOutDate adults children bookingStatus")
+export const getReviewsByRoom = async (req, res) => {
+    try {
+        const { roomId } = req.params;
+        const { category, minRating } = req.query;
+
+        const filter = { room: roomId };
+
+        if (category && category !== "all") {
+            filter.category = category;
+        }
+
+        let reviews = await Review.find(filter)
+            .populate("user", "fullName role")
             .sort({ createdAt: -1 });
+
+        // Apply minRating filter if provided
+        if (minRating) {
+            const min = Number(minRating);
+            if (!isNaN(min)) {
+                reviews = reviews.filter((r) => r.rating >= min);
+            }
+        }
 
         res.status(200).json({
             success: true,
@@ -97,13 +106,16 @@ export const getAllReviews = async (req, res) => {
     }
 };
 
-// Get Review By ID
+// ========================================
+// 3. GET REVIEW BY ID
+// ========================================
+
 export const getReviewById = async (req, res) => {
     try {
-        const review = await Review.findById(req.params.id)
-            .populate("user", "fullName email phone avatar")
-            .populate("room", "roomNumber roomType images")
-            .populate("booking", "confirmationCode checkInDate checkOutDate adults children bookingStatus");
+        const review = await Review.findById(req.params.id).populate(
+            "user",
+            "fullName role"
+        );
 
         if (!review) {
             return res.status(404).json({
@@ -124,9 +136,13 @@ export const getReviewById = async (req, res) => {
     }
 };
 
-// Update Review (Owner or Admin/Manager Only)
+// ========================================
+// 4. UPDATE REVIEW (Only by author or admin)
+// ========================================
+
 export const updateReview = async (req, res) => {
     try {
+        const { rating, comment, category } = req.body;
         const review = await Review.findById(req.params.id);
 
         if (!review) {
@@ -136,20 +152,31 @@ export const updateReview = async (req, res) => {
             });
         }
 
-        const isPrivileged = ["admin", "manager"].includes(req.user.role);
-        const isOwner = review.user.toString() === req.user.id;
-
-        if (!isPrivileged && !isOwner) {
+        // Check if user is the author or admin
+        if (review.user.toString() !== req.user.id && req.user.role !== "admin") {
             return res.status(403).json({
                 success: false,
-                message: "Access denied. You can only edit your own review.",
+                message: "You can only update your own reviews.",
             });
         }
 
-        const { rating, comment, category } = req.body;
-        if (rating !== undefined) review.rating = rating;
-        if (comment !== undefined) review.comment = comment;
-        if (category !== undefined) review.category = category;
+        if (rating !== undefined) {
+            if (rating < 1 || rating > 5) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Rating must be between 1 and 5.",
+                });
+            }
+            review.rating = rating;
+        }
+
+        if (comment !== undefined) {
+            review.comment = comment;
+        }
+
+        if (category !== undefined) {
+            review.category = category;
+        }
 
         await review.save();
 
@@ -159,14 +186,17 @@ export const updateReview = async (req, res) => {
             review,
         });
     } catch (error) {
-        res.status(400).json({
+        res.status(500).json({
             success: false,
             message: error.message,
         });
     }
 };
 
-// Delete Review (Owner or Admin/Manager Only)
+// ========================================
+// 5. DELETE REVIEW (Only by author or admin)
+// ========================================
+
 export const deleteReview = async (req, res) => {
     try {
         const review = await Review.findById(req.params.id);
@@ -178,17 +208,15 @@ export const deleteReview = async (req, res) => {
             });
         }
 
-        const isPrivileged = ["admin", "manager"].includes(req.user.role);
-        const isOwner = review.user.toString() === req.user.id;
-
-        if (!isPrivileged && !isOwner) {
+        // Check if user is the author or admin
+        if (review.user.toString() !== req.user.id && req.user.role !== "admin") {
             return res.status(403).json({
                 success: false,
-                message: "Access denied. You can only delete your own review.",
+                message: "You can only delete your own reviews.",
             });
         }
 
-        await Review.findByIdAndDelete(req.params.id);
+        await review.deleteOne();
 
         res.status(200).json({
             success: true,
@@ -200,4 +228,12 @@ export const deleteReview = async (req, res) => {
             message: error.message,
         });
     }
+};
+
+export default {
+    createReview,
+    getReviewsByRoom,
+    getReviewById,
+    updateReview,
+    deleteReview,
 };

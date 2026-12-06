@@ -144,6 +144,34 @@ export const getAllInvoices = async (req, res) => {
 };
 
 // ========================================
+// GET INVOICES BY GUEST (for guest to view own invoices)
+// ========================================
+export const getInvoicesByGuest = async (req, res) => {
+    try {
+        const filter = { guest: req.user.id };
+        if (req.query.paymentStatus) filter.paymentStatus = req.query.paymentStatus;
+        if (req.query.status) filter.status = req.query.status;
+
+        const invoices = await Invoice.find(filter)
+            .populate("guest", "fullName email")
+            .populate("room", "roomNumber roomType")
+            .populate("booking")
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            totalInvoices: invoices.length,
+            invoices,
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// ========================================
 // GET SINGLE INVOICE
 // ========================================
 export const getInvoiceById = async (req, res) => {

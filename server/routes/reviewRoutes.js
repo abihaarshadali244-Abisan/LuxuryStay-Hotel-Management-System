@@ -2,30 +2,52 @@ import express from "express";
 
 import {
     createReview,
-    getAllReviews,
+    getReviewsByRoom,
     getReviewById,
     updateReview,
     deleteReview,
 } from "../controllers/reviewController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
-import { validateObjectId } from "../middleware/validateMiddleware.js";
+import adminMiddleware, { authorizeRoles } from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-// Create Review
-router.post("/", authMiddleware, createReview);
+// Create review (Guest, Staff)
+router.post(
+    "/",
+    authMiddleware,
+    createReview
+);
 
-// Get All Reviews
-router.get("/", getAllReviews);
+// Get reviews for a room (Admin, Manager, Staff, Guest)
+router.get(
+    "/room/:roomId",
+    authMiddleware,
+    getReviewsByRoom
+);
 
-// Get Review By ID
-router.get("/:id", validateObjectId(), getReviewById);
+// Get single review (Admin, Manager)
+router.get(
+    "/:id",
+    authMiddleware,
+    authorizeRoles("admin", "manager"),
+    getReviewById
+);
 
-// Update Review (Owner or Admin/Manager)
-router.put("/:id", authMiddleware, validateObjectId(), updateReview);
+// Update review (Author, Admin)
+// Note: Could add role check in controller instead
+router.patch(
+    "/:id",
+    authMiddleware,
+    updateReview
+);
 
-// Delete Review (Owner or Admin/Manager)
-router.delete("/:id", authMiddleware, validateObjectId(), deleteReview);
+// Delete review (Author, Admin)
+router.delete(
+    "/:id",
+    authMiddleware,
+    deleteReview
+);
 
 export default router;

@@ -1,40 +1,65 @@
 import express from "express";
 
-import authMiddleware from "../middleware/authMiddleware.js";
-import { authorizeRoles } from "../middleware/adminMiddleware.js";
-import { validateObjectId } from "../middleware/validateMiddleware.js";
-
 import {
-    createTask,
-    getAllTasks,
-    getTaskById,
-    updateTask,
-    completeTask,
-    deleteTask,
+    createHousekeepingTask,
+    getAllHousekeepingTasks,
+    getHousekeepingTaskById,
+    updateHousekeepingTask,
+    assignStaffToTask,
+    autoGenerateCleaningTask,
 } from "../controllers/housekeepingController.js";
+
+import authMiddleware from "../middleware/authMiddleware.js";
+import adminMiddleware, { authorizeRoles } from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-const housekeepingAccess = authorizeRoles("admin", "manager", "receptionist", "staff");
+// Create housekeeping task (Admin / Manager / Receptionist only)
+router.post(
+    "/",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    createHousekeepingTask
+);
 
-router.use(authMiddleware);
+// Get all housekeeping tasks (Admin / Manager / Receptionist / Staff)
+router.get(
+    "/",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist", "staff"),
+    getAllHousekeepingTasks
+);
 
-// Create Task (Admin / Manager / Receptionist / Staff)
-router.post("/", housekeepingAccess, createTask);
+// Get single housekeeping task (Admin / Manager / Receptionist)
+router.get(
+    "/:id",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    getHousekeepingTaskById
+);
 
-// Get All Tasks
-router.get("/", housekeepingAccess, getAllTasks);
+// Update housekeeping task status (Admin / Manager / Receptionist only)
+router.patch(
+    "/:id",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    updateHousekeepingTask
+);
 
-// Get Single Task
-router.get("/:id", housekeepingAccess, validateObjectId(), getTaskById);
+// Assign staff to task (Admin / Manager / Receptionist only)
+router.patch(
+    "/:id/assign-staff",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    assignStaffToTask
+);
 
-// Update Task
-router.put("/:id", housekeepingAccess, validateObjectId(), updateTask);
-
-// Complete Task
-router.patch("/:id/complete", housekeepingAccess, validateObjectId(), completeTask);
-
-// Delete Task (Admin / Manager Only)
-router.delete("/:id", authorizeRoles("admin", "manager"), validateObjectId(), deleteTask);
+// Auto-generate cleaning task on check-out (Admin / Manager / Receptionist only)
+router.post(
+    "/booking/:bookingId/auto-clean",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    autoGenerateCleaningTask
+);
 
 export default router;

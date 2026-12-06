@@ -1,29 +1,56 @@
-// ========================================
-// LUXURYSTAY - SETTINGS ROUTES
-// ========================================
-
 import express from "express";
 
 import {
     getSettings,
-    updateSettings,
+    updateHotelSettings,
+    createSettingBackup,
+    listBackups,
     triggerBackup,
-    getBackups,
 } from "../controllers/settingController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
-import adminMiddleware from "../middleware/adminMiddleware.js";
+import adminMiddleware, { authorizeRoles } from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
 
-// View hotel settings (login required)
-router.get("/", authMiddleware, getSettings);
+// Get hotel settings (Admin, Manager, Receptionist)
+router.get(
+    "/",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    getSettings
+);
 
-// Update settings (Admin only)
-router.put("/", authMiddleware, adminMiddleware, updateSettings);
+// Update hotel settings (Admin only)
+router.patch(
+    "/",
+    authMiddleware,
+    adminMiddleware,
+    updateHotelSettings
+);
 
-// Database backup endpoints (Admin only)
-router.post("/backup", authMiddleware, adminMiddleware, triggerBackup);
-router.get("/backups", authMiddleware, adminMiddleware, getBackups);
+// Create setting backup (Admin only)
+router.post(
+    "/backup",
+    authMiddleware,
+    adminMiddleware,
+    createSettingBackup
+);
+
+// List backups (Admin only)
+router.get(
+    "/backups",
+    authMiddleware,
+    adminMiddleware,
+    listBackups
+);
+
+// Trigger backup restore (Admin only)
+router.post(
+    "/restore",
+    authMiddleware,
+    adminMiddleware,
+    triggerBackup
+);
 
 export default router;
