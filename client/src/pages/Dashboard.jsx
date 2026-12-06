@@ -398,28 +398,6 @@ export default function Dashboard() {
   // ---------- views ----------
   const renderOverview = () => (
     <div className="stack" style={{ background: "var(--bg-1)", padding: "24px 0" }}>
-      {/* VIP Header */}
-      <div style={{
-        background: "linear-gradient(180deg, var(--surface-2), var(--surface))",
-        borderRadius: "24px", padding: "40px 32px",
-        margin: "0 0 32px", border: "1px solid var(--line)",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.4)"
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "20px", flex: 1 }}>
-          <div style={{
-            width: 56, height: 56,
-            background: "linear-gradient(135deg, var(--gold-bright), var(--gold))",
-            borderRadius: "16px", display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: "1.5rem", color: "var(--text)", boxShadow: "0 4px 15px rgba(252, 148, 88, 0.4)"
-          }}>Hôtel</div>
-          <div>
-            <h1 style={{ margin: "0", fontSize: "2.4rem", fontWeight: "800", color: "var(--text)", letterSpacing: "-0.02em" }}>Dashboard</h1>
-            <p style={{ margin: "6px 0 0", color: "var(--text-soft)", fontSize: "1rem" }}>LuxuryStay Hotel Management</p>
-          </div>
-          <div style={{ marginLeft: "auto", padding: "8px 16px", background: "rgba(252, 250, 246, 0.1)", borderRadius: "20px", border: "1px solid rgba(252, 250, 246, 0.2)", fontSize: "0.75rem", fontWeight: "600", color: "var(--gold)" }}>VIP Control Panel</div>
-        </div>
-      </div>
-
       {/* KPI Cards */}
       <div className="kpis" style={{ marginBottom: "32px" }}>
         {kpis.map((kpi, index) => (

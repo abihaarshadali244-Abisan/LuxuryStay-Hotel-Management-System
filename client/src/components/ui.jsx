@@ -244,22 +244,20 @@ export function BarChart3D({ items = [], formatter = (value) => value }) {
   const max = Math.max(...items.map((item) => item.value), 1);
 
   return (
-    <div className="chart3d" role="img" aria-label="Monthly values">
-      {items.map((item) => {
-        const height = Math.max((item.value / max) * 100, 1.5);
-        return (
-          <div className="chart3d__bar" key={item.label}>
-            <div
-              className="chart3d__fill"
-              style={{ height: `${height}%`, transitionDelay: `${item.delay || 0}ms` }}
-              title={`${item.label}: ${formatter(item.value)}`}
-            >
-              <span className="chart3d__value">{formatter(item.value)}</span>
-            </div>
-            <div className="chart3d__label">{item.label}</div>
-          </div>
-        );
-      })}
+    <div className="chart-flat" role="img" aria-label="Monthly values" style={{ borderRadius: "12px", padding: "16px" }}>
+      <svg width="100%" height="200" viewBox="0 0 100 200" style={{ background: "var(--surface)", borderRadius: "12px", overflow: "hidden" }}>
+        {items.map((item, i) => {
+          const height = Math.max((item.value / max) * 160, 4);
+          const barColor = item.color || "var(--gold)";
+          return (
+            <g key={item.label}>
+              <rect x={i * 20 + 10} y={200 - height} width={16} height={height} fill={barColor} rx={2} ry={2} />
+              <text x={i * 20 + 20} y={195} fontFamily="var(--font)" fontSize="10" fill="var(--text-soft)" textAnchor="middle">{item.label}</text>
+              <text x={i * 20 + 20} y={200 - height - 8} fontFamily="var(--font)" fontSize="10" fill="var(--gold)">{formatter(item.value)}</text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
