@@ -2842,3 +2842,12 @@ table.data tr:last-child td {
 .number-stepper__btn:hover {
   color: var(--gold);
 }
+
+@media (max-width: 560px) {
+  .toolbar .input,
+  .toolbar .select,
+  .toolbar .search {
+    width: 100%;
+    min-width: 0;
+  }
+}
