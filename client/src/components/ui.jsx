@@ -244,51 +244,78 @@ export function BarChart3D({ items = [], formatter = (value) => value }) {
   const max = Math.max(...items.map((item) => item.value), 1);
 
   return (
-    <div className="chart3d" role="img" aria-label="Monthly values">
+    <div className="chart3d" role="img" aria-label="Monthly values" style={{ background: "var(--surface)", borderRadius: "16px", padding: "24px", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }}>
       {items.map((item) => {
         const height = Math.max((item.value / max) * 100, 1.5);
+        const barHeight = Math.max((item.value / max) * 80, 2);
         return (
-          <div className="chart3d__bar" key={item.label}>
+          <div className="chart3d__bar" key={item.label} style={{ marginBottom: "12px" }}>
             <div
               className="chart3d__fill"
-              style={{ height: `${height}%`, transitionDelay: `${item.delay || 0}ms` }}
+              style={{
+                height: barHeight + "px",
+                background: "var(--gold)",
+                transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+                boxShadow: "0 4px 12px rgba(252, 148, 88, 0.3)",
+                borderRadius: "8px 8px 0 0"
+              }}
               title={`${item.label}: ${formatter(item.value)}`}
             >
-              <span className="chart3d__value">{formatter(item.value)}</span>
+              <span className="chart3d__value" style={{ color: "var(--surface)", fontWeight: 700 }}>{formatter(item.value)}</span>
             </div>
-            <div className="chart3d__label">{item.label}</div>
+            <div className="chart3d__label" style={{ color: "var(--text-soft)", fontSize: "0.75rem", marginTop: "4px" }}>{item.label}</div>
           </div>
         );
       })}
+      <div style={{ textAlign: "center", marginTop: "16px", color: "var(--text-soft)", fontSize: "0.8rem" }}>
+        Monthly Revenue
+      </div>
     </div>
   );
 }
 
-/**
- * 3D tilted donut for a single share, with an optional legend of segments.
- */
+// Enhanced LineChart with VIP styling
+
+
 export function Donut3D({ pct = 0, centerLabel, legend = [] }) {
   const value = Math.max(0, Math.min(100, Number(pct) || 0));
 
+  const ariaLabel = centerLabel || "Share";
   return (
-    <div className="donut3d">
+    <div className="donut3d" style={{ background: "var(--surface)", borderRadius: "20px", padding: "32px", textAlign: "center", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }}>
       <div
         className="donut3d__ring"
-        style={{ "--p": value.toFixed(1) }}
+        style={{
+          "--p": value.toFixed(1),
+          width: "180px",
+          height: "180px",
+          borderRadius: "50%",
+          flex: "none",
+          position: "relative",
+          background: "conic-gradient(from 0deg, var(--gold) " + value.toFixed(1) + "%, var(--surface-2) 0)",
+          boxShadow: "inset 0 0 0 1px var(--line), 0 20px 40px var(--shadow-soft)",
+          display: "grid",
+          placeItems: "center",
+          transition: "transform 0.3s ease"
+        }}
         role="img"
-        aria-label={`${centerLabel || "Share"}: ${value.toFixed(1)} percent`}
+        aria-label={ariaLabel + ": " + value.toFixed(1) + " percent"}
       >
-        <b>{value.toFixed(1)}%</b>
+        <b style={{ position: "absolute", bottom: "10px", color: "var(--gold)", fontSize: "1.2rem", fontWeight: 700 }}>{value.toFixed(1)}%</b>
       </div>
       {legend.length ? (
-        <div className="donut3d__legend">
+        <div className="donut3d__legend" style={{
+          marginTop: "24px",
+          display: "flex",
+          gap: "32px",
+          justifyContent: "center",
+          flexWrap: "wrap"
+        }}>
           {legend.map((item) => (
-            <div key={item.label}>
-              <span>
-                <i style={{ background: item.color || "var(--gold)" }} />
-                {item.label}
-              </span>
-              <strong>{item.value}</strong>
+            <div key={item.label} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span style={{ width: "12px", height: "12px", borderRadius: "50%", background: item.color || "var(--gold)", flexShrink: 0 }} />
+              <span style={{ color: "var(--text)", fontSize: "0.85rem", fontWeight: 500 }}>{item.label}</span>
+              <span style={{ color: "var(--text-soft)", fontSize: "0.75rem", marginLeft: "8px" }}>{item.value}</span>
             </div>
           ))}
         </div>
@@ -297,26 +324,26 @@ export function Donut3D({ pct = 0, centerLabel, legend = [] }) {
   );
 }
 
+// Enhanced BarChart3D with VIP styling
+
+
 export function ProgressBars({ items = [], total = 0, suffix = "" }) {
   const max = Math.max(total, ...items.map((item) => item.value), 1);
 
   return (
-    <div className="progress">
+    <div className="progress" style={{ background: "var(--surface)", borderRadius: "16px", padding: "24px", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }}>
       {items.map((item) => {
         const pct = Math.round((item.value / max) * 100);
         return (
-          <div className="progress__row" key={item.label}>
-            <div className="progress__row-top">
-              <span>{item.label}</span>
-              <strong>
-                {item.value}
-                {suffix}
-              </strong>
+          <div className="progress__row" key={item.label} style={{ marginBottom: "16px" }}>
+            <div className="progress__row-top" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <span style={{ color: "var(--text)", fontWeight: 500 }}>{item.label}</span>
+              <span style={{ color: "var(--text-soft)", fontSize: "0.8rem" }}>{item.value}{suffix}</span>
             </div>
-            <div className="progress__track">
+            <div className="progress__track" style={{ background: "var(--line)", height: "8px", borderRadius: "4px", overflow: "hidden" }}>
               <div
                 className="progress__fill"
-                style={{ width: `${Math.max(pct, 2)}%`, background: item.color }}
+                style={{ width: Math.max(pct, 2) + "%", height: "8px", background: item.color, transition: "width 0.4s ease" }}
               />
             </div>
           </div>
@@ -326,7 +353,7 @@ export function ProgressBars({ items = [], total = 0, suffix = "" }) {
   );
 }
 
-/** Line chart for trends over time (e.g., monthly revenue) */
+
 export function LineChart({ items = [], formatter = (value) => value }) {
   const max = Math.max(...items.map((item) => item.value), 1);
   const height = 140;
@@ -396,8 +423,9 @@ export function LineChart({ items = [], formatter = (value) => value }) {
   );
 }
 
+// Enhanced LineChart2 for bookings count
 
-/** Line chart for bookings count trends over time (e.g., monthly bookings) */
+
 export function LineChart2({ items = [], formatter = (value) => value }) {
   const max = Math.max(...items.map((item) => item.value), 1);
   const height = 140;
@@ -466,6 +494,9 @@ export function LineChart2({ items = [], formatter = (value) => value }) {
     </div>
   );
 }
+
+// Enhanced ProgressBars with VIP styling
+
 
 export function OccupancyRing({ pct = 0, occupied = 0, total = 0 }) {
   const value = Math.max(0, Math.min(100, Number(pct) || 0));
