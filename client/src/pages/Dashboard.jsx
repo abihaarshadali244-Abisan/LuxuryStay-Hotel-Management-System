@@ -569,31 +569,30 @@ export default function Dashboard() {
                 <div key={booking._id} style={{
                   background: "linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%)",
                   borderRadius: "16px", padding: "20px",
-                  border: "1px solid var(--line)", transition: "all 0.3s ease", cursor: "pointer",
-                  boxShadow: "0 4px 16px rgba(0,0,0,0.2)"
-                }} onMouseOver={(e) => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.borderColor = "var(--gold)"; e.currentTarget.style.boxShadow = "0 8px 24px rgba(252, 148, 88, 0.2)"; }}
-                   onMouseOut={(e) => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.borderColor = "var(--line)"; e.currentTarget.style.boxShadow = "0 4px 16px rgba(0,0,0,0.2)"; }}>
-                  <div style={{ display: "flex", gap: "16px", alignItems: "center", marginBottom: "16px" }}>
+                  border: "1px solid var(--line)", cursor: "pointer",
+                  boxShadow: "0 4px 16px rgba(0,0,0,0.2)", minHeight: "280px", display: "flex", flexDirection: "column", justifyContent: "space-between"
+                }} onMouseOver={(e) => { e.currentTarget.style.borderColor = "var(--gold)"; e.currentTarget.style.boxShadow = "0 8px 24px rgba(252, 148, 88, 0.2)"; }}
+                   onMouseOut={(e) => { e.currentTarget.style.borderColor = "var(--line)"; e.currentTarget.style.boxShadow = "0 4px 16px rgba(0,0,0,0.2)"; }}>
+                                      <div style={{ display: "flex", flexDirection: "column", gap: "8px", paddingBottom: "12px" }}>
                     <div style={{ width: 56, height: 56, borderRadius: "14px", background: "linear-gradient(135deg, var(--surface), var(--surface-2))", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "1px solid var(--line)" }}>
                       <span style={{ fontSize: "1.8rem", color: "var(--gold)" }}>{booking?.room?.roomType ? booking.room.roomType.substring(0,2) : "R"}</span>
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong style={{ fontSize: "1rem", color: "var(--text)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginBottom: "4px" }}>{isStaff ? guestName(booking) : roomLabel(booking)}</strong>
-                      <small style={{ color: "var(--text-soft)", fontSize: "0.75rem" }}>{isStaff ? roomLabel(booking) : booking.confirmationCode}</small>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                      <strong style={{ fontSize: "0.9rem", color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isStaff ? guestName(booking) : roomLabel(booking)}</strong>
+                      <small style={{ color: "var(--text-soft)", fontSize: "0.65rem" }}>{isStaff ? roomLabel(booking) : booking.confirmationCode}</small>
                     </div>
-                    <StatusPill value={booking.bookingStatus} />
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
-                    <div>
-                      <small style={{ color: "var(--text-soft)", fontSize: "0.75rem", display: "block" }}>Check-in</small>
+                    <StatusPill value={booking.bookingStatus} /></div>
+                  <div style={{ display: "flex", justifyContent: "space-between", width: "100%", paddingTop: "8px", borderTop: "1px solid var(--line)", color: "var(--text-soft)", fontSize: "0.7rem" }}>
+                    <div style={{ flex: 1, minWidth: 0, textAlign: "start" }}>
+                      <small>Check-in</small>
                       <span style={{ color: "var(--text)", fontSize: "0.85rem", fontWeight: 600 }}>{formatDate(booking.checkInDate)}</span>
                     </div>
-                    <div style={{ textAlign: "center" }}>
-                      <small style={{ color: "var(--text-soft)", fontSize: "0.75rem", display: "block" }}>Check-out</small>
+                    <div style={{ textAlign: "center", flex: 1 }}>
+                      <small>Check-out</small>
                       <span style={{ color: "var(--text)", fontSize: "0.85rem", fontWeight: 600 }}>{formatDate(booking.checkOutDate)}</span>
                     </div>
-                    <div style={{ textAlign: "right" }}>
-                      <small style={{ color: "var(--text-soft)", fontSize: "0.75rem", display: "block" }}>Total</small>
+                    <div style={{ textAlign: "end", flex: 1 }}>
+                      <small>Total</small>
                       <span style={{ color: "var(--gold)", fontSize: "1rem", fontWeight: 700 }}>{formatMoney(booking.totalPrice)}</span>
                     </div>
                   </div>
