@@ -14,11 +14,13 @@ import {
   AnimatedNumber,
   Banner,
   BarChart3D,
+  Donut3D,
   Empty,
   KpiCard,
   Loader,
   Modal,
   OccupancyRing,
+  ProgressBars,
   StatusPill,
 } from "../components/ui";
 
@@ -454,40 +456,41 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Room Status & Operations */}
+      {/* Room Status & Occupancy */}
       <div className="grid-2" style={{ marginBottom: "24px" }}>
         <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)", background: "var(--surface)" }}>
-          <div className="panel__head" style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
-            <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Room Status Board</h3>
-            <small style={{ color: "var(--text-soft)" }}>Updated by reception & housekeeping</small>
+          <div className="panel__head" style={{ padding: "16px", borderBottom: "1px solid var(--line)" }}>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Room Status Distribution</h3>
+            <small style={{ color: "var(--text-soft)" }}>Live across the property</small>
           </div>
-          <div style={{ display: "grid", gap: "8px", marginTop: "16px", padding: "0 16px 16px" }}>
-            {["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"].map((status) => (
-              <div key={status} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
-                <StatusPill value={status} />
-                <span style={{ fontWeight: "600", color: "var(--text)" }}>{rooms.filter((room) => room.status === status).length} rooms</span>
-              </div>
-            ))}
+          <div style={{ padding: "16px" }}>
+            <Donut3D
+              pct={(rooms.filter(r => r.status === "Occupied").length / Math.max(rooms.length, 1)) * 100}
+              centerLabel="Occupied"
+              legend={[
+                { label: "Available", value: rooms.filter(r => r.status === "Available").length, color: "#22c55e" },
+                { label: "Occupied", value: rooms.filter(r => r.status === "Occupied").length, color: "#f59e0b" },
+                { label: "Reserved", value: rooms.filter(r => r.status === "Reserved").length, color: "#3b82f6" },
+                { label: "Cleaning", value: rooms.filter(r => r.status === "Cleaning").length, color: "#8b5cf6" },
+                { label: "Maintenance", value: rooms.filter(r => r.status === "Maintenance").length, color: "#ef4444" },
+              ]}
+            />
           </div>
         </div>
         <div className="panel" style={{ borderRadius: "16px", border: "1px solid var(--line)", background: "var(--surface)" }}>
-          <div className="panel__head" style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
+          <div className="panel__head" style={{ padding: "16px", borderBottom: "1px solid var(--line)" }}>
             <h3 style={{ margin: 0, fontSize: "1.1rem", color: "var(--text)" }}>Operations Queue</h3>
             <small style={{ color: "var(--text-soft)" }}>Housekeeping & maintenance</small>
           </div>
-          <div style={{ display: "grid", gap: "8px", marginTop: "16px", padding: "0 16px 16px" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
-              <span style={{ color: "var(--text-soft)", fontSize: "0.85rem" }}>Open cleaning tasks</span>
-              <span style={{ fontWeight: "600", color: "var(--text)" }}>{housekeeping.filter((task) => task.status !== "Completed").length}</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
-              <span style={{ color: "var(--text-soft)", fontSize: "0.85rem" }}>Maintenance requests</span>
-              <span style={{ fontWeight: "600", color: "var(--text)" }}>{maintenance.filter((item) => item.status !== "Resolved").length}</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "var(--surface-2)", borderRadius: "8px", border: "1px solid var(--line)" }}>
-              <span style={{ color: "var(--text-soft)", fontSize: "0.85rem" }}>Unpaid invoices</span>
-              <span style={{ fontWeight: "600", color: "var(--text)" }}>{invoices.filter((invoice) => invoice.paymentStatus !== "Paid").length}</span>
-            </div>
+          <div style={{ padding: "16px" }}>
+            <ProgressBars
+              items={[
+                { label: "Cleaning tasks", value: housekeeping.filter(t => t.status !== "Completed").length, color: "var(--gold)" },
+                { label: "Maintenance", value: maintenance.filter(i => i.status !== "Resolved").length, color: "#f59e0b" },
+                { label: "Unpaid invoices", value: invoices.filter(i => i.paymentStatus !== "Paid").length, color: "#ef4444" },
+              ]}
+              total={Math.max(housekeeping.length + maintenance.length + invoices.length, 1)}
+            />
           </div>
         </div>
       </div>
