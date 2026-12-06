@@ -7,9 +7,9 @@ import { initials } from "../api";
 const links = [
   { to: "/", label: "Home", end: true },
   { to: "/rooms", label: "Suites" },
-  { to: "/#experiences", label: "Experiences" },
-  { to: "/#dining", label: "Dining" },
-  { to: "/#contact", label: "Contact" },
+  { to: "/experiences", label: "Experiences" },
+  { to: "/about", label: "About Us" },
+  { to: "/contact", label: "Contact" },
 ];
 
 export default function Navbar() {
@@ -58,15 +58,20 @@ export default function Navbar() {
           <ThemeToggle />
           {user ? (
             <>
-              <Link
-                to="/dashboard"
-                className="btn btn--ghost btn--sm"
-                title={`${user.fullName} · ${user.role}`}
-              >
-                <span className="avatar" style={{ width: 26, height: 26, fontSize: "0.62rem" }}>
-                  {initials(user.fullName)}
-                </span>
-                Dashboard
+              {user.role === "admin" && (
+                <Link
+                  to="/dashboard"
+                  className="btn btn--ghost btn--sm"
+                  title={`${user.fullName} · ${user.role}`}
+                >
+                  <span className="avatar" style={{ width: 26, height: 26, fontSize: "0.62rem" }}>
+                    {initials(user.fullName)}
+                  </span>
+                  Dashboard
+                </Link>
+              )}
+              <Link to="/rooms" className="btn btn--sm">
+                Book a stay
               </Link>
               <button type="button" className="btn btn--sm" onClick={logout}>
                 Sign out
@@ -74,7 +79,7 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="btn btn--ghost btn--sm btn--signin">
+              <Link to="/login" className="btn btn--sm btn--signin">
                 Sign in
               </Link>
               <Link to="/rooms" className="btn btn--sm">

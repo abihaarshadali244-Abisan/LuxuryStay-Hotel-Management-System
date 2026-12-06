@@ -22,6 +22,8 @@ export const createStaff = async (req, res) => {
             department,
             salary,
             address,
+            availability,
+            teamName,
         } = req.body;
 
         if (
@@ -79,6 +81,9 @@ export const createStaff = async (req, res) => {
                 department,
                 salary,
                 address: address || "",
+                availability: availability === "Available" ? "Available" : "Not Available",
+                availabilityUpdatedAt: new Date(),
+                teamName: teamName || "",
             });
 
             res.status(201).json({
@@ -169,6 +174,8 @@ export const updateStaff = async (req, res) => {
             "salary",
             "address",
             "status",
+            "availability",
+            "teamName",
         ];
 
         allowedFields.forEach((field) => {
@@ -176,6 +183,10 @@ export const updateStaff = async (req, res) => {
                 staff[field] = req.body[field];
             }
         });
+
+        if (req.body.availability !== undefined) {
+            staff.availabilityUpdatedAt = new Date();
+        }
 
         await staff.save();
 

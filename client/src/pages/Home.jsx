@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Hero3D from "../components/Hero3D";
+import Hero from "../components/Hero";
 import Reveal from "../components/Reveal";
 import Tilt from "../components/TiltCard";
 import { AnimatedNumber } from "../components/ui";
@@ -113,54 +113,7 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero" id="top">
-        <div className="hero__bg" aria-hidden="true">
-          <img src="/images/hero.jpg" alt="" />
-        </div>
-        <Hero3D />
-
-        <div className="container">
-          <Reveal className="hero__content">
-            <span className="eyebrow">LuxuryStay Hospitality · Est. 2004</span>
-            <h1>
-              Stay where the <em className="gradient-text">city slows down</em>.
-            </h1>
-            <p className="lead">
-              Twelve addresses, one standard. Suites with skyline windows, a gold-mosaic spa and a
-              concierge who already knows your name — book in seconds, arrive to quiet.
-            </p>
-
-            <div className="hero__actions">
-              <Link to="/rooms" className="btn">
-                Explore suites
-              </Link>
-              <Link to="/register" className="btn btn--ghost">
-                Create an account
-              </Link>
-            </div>
-
-            <div className="hero__stats">
-              <div className="hero__stat">
-                <b>12</b>
-                <span>Destinations</span>
-              </div>
-              <div className="hero__stat">
-                <b>158</b>
-                <span>Suites &amp; rooms</span>
-              </div>
-              <div className="hero__stat">
-                <b>4.9</b>
-                <span>Guest rating</span>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-
-        <div className="hero__scroll" aria-hidden="true">
-          Scroll
-          <i />
-        </div>
-      </section>
+      <Hero />
 
       <div className="marquee" aria-hidden="true">
         <div className="marquee__track">
@@ -176,7 +129,7 @@ export default function Home() {
         </div>
       </div>
 
-      <section className="section" id="signature">
+      <section className="section" id="signature" style={{ paddingBottom: 36 }}>
         <div className="container">
           <Reveal className="section-head">
             <div>
@@ -244,21 +197,21 @@ export default function Home() {
           </div>
 
           <Reveal delay={120}>
-            <div className="stat-strip" style={{ marginTop: 34 }}>
+            <div className="stat-strip" style={{ marginTop: 74 }}>
               <div>
-                <b><AnimatedNumber value={158} /></b>
+                <b><AnimatedNumber value={158} loop /></b>
                 <span>Rooms &amp; suites</span>
               </div>
               <div>
-                <b><AnimatedNumber value={12} /></b>
+                <b><AnimatedNumber value={12} loop /></b>
                 <span>Destinations</span>
               </div>
               <div>
-                <b><AnimatedNumber value={4.9} decimals={1} /></b>
+                <b><AnimatedNumber value={4.9} decimals={1} loop /></b>
                 <span>Guest rating</span>
               </div>
               <div>
-                <b><AnimatedNumber value={24} suffix="h" /></b>
+                <b><AnimatedNumber value={24} suffix="h" loop /></b>
                 <span>Concierge</span>
               </div>
             </div>
@@ -425,6 +378,9 @@ export default function Home() {
               <span className="eyebrow">Guest words</span>
               <h2>Notes from recent stays</h2>
             </div>
+            <Link to="/reviews" className="btn btn--ghost btn--sm">
+              View more reviews
+            </Link>
           </Reveal>
 
           <div className="quotes">
@@ -432,6 +388,7 @@ export default function Home() {
               { name: "Amelia Hart", city: "London", quote: "The quietest luxury I have felt in years. The suite felt like a private apartment, and the staff remembered how I take my coffee.", stars: 5 },
               { name: "Daniyal Rehman", city: "Karachi", quote: "Check-in took ninety seconds, keys were already in my hand and dinner was waiting. This is how hospitality should feel.", stars: 5 },
               { name: "Sofia Marchetti", city: "Milan", quote: "The spa alone is worth the trip. Gold mosaic, still water, and not a single sound out of place.", stars: 5 },
+              { name: "James Whitfield", city: "Dubai", quote: "From the chauffeur pickup to the turndown service, every detail was handled before I even thought to ask.", stars: 5 },
             ].map((review, index) => (
               <Reveal key={review.name} delay={index * 90}>
                 <div className="quote">

@@ -3,6 +3,11 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import Rooms from "./pages/Rooms";
+import Experiences from "./pages/Experiences";
+import About from "./pages/About";
+import Contact from "./pages/Contact";
+import Reviews from "./pages/Reviews";
+import InfoPage from "./pages/InfoPage";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import { Loader } from "./components/ui";
@@ -18,7 +23,7 @@ function SiteLayout() {
   );
 }
 
-function RequireAuth({ children }) {
+function RequireAdmin({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
@@ -27,6 +32,7 @@ function RequireAuth({ children }) {
     const next = encodeURIComponent(location.pathname);
     return <Navigate to={`/login?next=${next}`} replace />;
   }
+  if (user.role !== "admin") return <Navigate to="/" replace />;
 
   return children;
 }
@@ -55,6 +61,13 @@ export default function App() {
       <Route element={<SiteLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/rooms" element={<Rooms />} />
+        <Route path="/experiences" element={<Experiences />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/reviews" element={<Reviews />} />
+        <Route path="/privacy" element={<InfoPage kind="privacy" />} />
+        <Route path="/terms" element={<InfoPage kind="terms" />} />
+        <Route path="/careers" element={<InfoPage kind="careers" />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -64,9 +77,9 @@ export default function App() {
       <Route
         path="/dashboard"
         element={
-          <RequireAuth>
+          <RequireAdmin>
             <Dashboard />
-          </RequireAuth>
+          </RequireAdmin>
         }
       />
     </Routes>

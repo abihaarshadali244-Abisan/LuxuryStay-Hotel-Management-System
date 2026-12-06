@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Reveal from "../components/Reveal";
+import Hero from "../components/Hero";
 import Tilt from "../components/TiltCard";
 import { Banner, Drawer, Empty, Loader, Modal, StatusPill } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
@@ -56,7 +57,7 @@ export default function Rooms() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [type, setType] = useState("All");
-  const [maxPrice, setMaxPrice] = useState("");
+  const [sort, setSort] = useState("price-asc");
   const [availableOnly, setAvailableOnly] = useState(false);
   const [detailRoom, setDetailRoom] = useState(null);
 
@@ -92,13 +93,20 @@ export default function Rooms() {
 
   const filtered = useMemo(
     () =>
-      rooms.filter((room) => {
-        if (type !== "All" && room.roomType !== type) return false;
-        if (maxPrice && Number(room.pricePerNight) > Number(maxPrice)) return false;
-        if (availableOnly && room.status !== "Available") return false;
-        return true;
-      }),
-    [rooms, type, maxPrice, availableOnly],
+      rooms
+        .filter((room) => {
+          if (type !== "All" && room.roomType !== type) return false;
+          if (availableOnly && room.status !== "Available") return false;
+          return true;
+        })
+        .sort((a, b) => {
+          if (sort === "price-asc") return Number(a.pricePerNight) - Number(b.pricePerNight);
+          if (sort === "price-desc") return Number(b.pricePerNight) - Number(a.pricePerNight);
+          if (sort === "floor") return Number(a.floor) - Number(b.floor);
+          if (sort === "capacity") return Number(b.capacity) - Number(a.capacity);
+          return 0;
+        }),
+    [rooms, type, sort, availableOnly],
   );
 
   const openBooking = (room) => {
@@ -178,7 +186,9 @@ export default function Rooms() {
 
   return (
     <>
-      <section className="section" style={{ paddingTop: 146, paddingBottom: 40 }}>
+      <Hero />
+
+      <section className="section" style={{ paddingTop: 0, paddingBottom: 40 }}>
         <div className="container">
           <Reveal>
             <span className="eyebrow">Suites &amp; rooms</span>
@@ -230,16 +240,12 @@ export default function Rooms() {
                 ))}
               </select>
 
-              <input
-                className="input"
-                type="number"
-                min="0"
-                step="1000"
-                placeholder="Max price / night"
-                value={maxPrice}
-                onChange={(event) => setMaxPrice(event.target.value)}
-                aria-label="Maximum price per night"
-              />
+              <select className="select" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort rooms">
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+                <option value="floor">Floor: low to high</option>
+                <option value="capacity">Capacity: high to low</option>
+              </select>
 
               <label className="check" style={{ alignItems: "center" }}>
                 <input

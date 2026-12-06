@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ThemeToggle } from "../context/ThemeContext";
 import { Banner } from "../components/ui";
@@ -22,8 +22,8 @@ export default function Auth({ mode = "login" }) {
   const isLogin = mode === "login";
   const { login, register, user } = useAuth();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const next = params.get("next") || "/dashboard";
+  // Admins land on the dashboard; every other account stays on the public site.
+  const destination = (signedInUser) => (signedInUser?.role === "admin" ? "/dashboard" : "/");
 
   const [form, setForm] = useState({
     fullName: "",
@@ -37,8 +37,10 @@ export default function Auth({ mode = "login" }) {
   const [registered, setRegistered] = useState(false);
 
   useEffect(() => {
-    if (user && !registered) navigate(next, { replace: true });
-  }, [user, navigate, next, registered]);
+    if (user && !registered) {
+      navigate(destination(user), { replace: true });
+    }
+  }, [user, navigate, registered]);
 
   const update = (key) => (event) =>
     setForm((prev) => ({
@@ -53,8 +55,8 @@ export default function Auth({ mode = "login" }) {
 
     try {
       if (isLogin) {
-        await login(form.email.trim(), form.password);
-        navigate(next, { replace: true });
+        const signedIn = await login(form.email.trim(), form.password);
+        navigate(destination(signedIn), { replace: true });
       } else {
         if (!form.gdprConsent) {
           throw new Error("Data processing consent zaroori hai — checkbox tick karein.");
@@ -70,7 +72,7 @@ export default function Auth({ mode = "login" }) {
         setRegistered(true);
         await login(form.email.trim(), form.password);
         // Give the user a moment to read the "remember your credentials" notice.
-        setTimeout(() => navigate(next, { replace: true }), 2600);
+        setTimeout(() => navigate("/", { replace: true }), 2600);
       }
     } catch (err) {
       setError(err.message);
@@ -244,14 +246,6 @@ export default function Auth({ mode = "login" }) {
           </ul>
         </div>
 
-        {isLogin ? (
-          <div style={{ marginTop: 20 }}>
-            <Banner>
-              Staff login: admin seed ke liye backend me <code>server/scripts/createAdmin.js</code>{" "}
-              chalayein, phir wahi email/password yahan use karein.
-            </Banner>
-          </div>
-        ) : null}
       </div>
     </div>
   );

@@ -1,10 +1,11 @@
 import Review from "../models/Review.js";
 import Room from "../models/Room.js";
+import Booking from "../models/Booking.js";
 
 // Create Review
 export const createReview = async (req, res) => {
     try {
-        const { room, rating, comment, category } = req.body;
+        const { room, roomType, rating, comment, category, phone, numberOfGuests, booking } = req.body;
 
         if (room) {
             const roomExists = await Room.findById(room);
@@ -16,12 +17,45 @@ export const createReview = async (req, res) => {
             }
         }
 
+        let checkInDate = null;
+        let checkOutDate = null;
+        let resolvedRoom = room || null;
+        let resolvedGuests = numberOfGuests || 1;
+
+        if (booking) {
+            const b = await Booking.findById(booking);
+            if (!b) {
+                return res.status(404).json({ success: false, message: "Booking not found!" });
+            }
+            if (b.guest.toString() !== req.user.id) {
+                return res.status(403).json({ success: false, message: "You can only review your own stay." });
+            }
+            if (b.bookingStatus !== "Checked-Out") {
+                return res.status(400).json({ success: false, message: "You can review only after checkout." });
+            }
+            // prevent duplicate review for same booking
+            const existing = await Review.findOne({ booking: b._id });
+            if (existing) {
+                return res.status(409).json({ success: false, message: "You already reviewed this stay." });
+            }
+            checkInDate = b.checkInDate;
+            checkOutDate = b.checkedOutAt || b.checkOutDate;
+            resolvedRoom = b.room;
+            resolvedGuests = (b.adults || 1) + (b.children || 0);
+        }
+
         const review = await Review.create({
             user: req.user.id,
-            room: room || null,
+            room: resolvedRoom,
+            roomType: roomType || "",
+            booking: booking || null,
             rating,
             comment,
             category,
+            phone: phone || "",
+            numberOfGuests: resolvedGuests,
+            checkInDate,
+            checkOutDate,
         });
 
         res.status(201).json({
@@ -45,8 +79,9 @@ export const getAllReviews = async (req, res) => {
         if (req.query.room) filter.room = req.query.room;
 
         const reviews = await Review.find(filter)
-            .populate("user", "fullName email")
-            .populate("room", "roomNumber roomType")
+            .populate("user", "fullName email phone avatar")
+            .populate("room", "roomNumber roomType images")
+            .populate("booking", "confirmationCode checkInDate checkOutDate adults children bookingStatus")
             .sort({ createdAt: -1 });
 
         res.status(200).json({
@@ -66,8 +101,9 @@ export const getAllReviews = async (req, res) => {
 export const getReviewById = async (req, res) => {
     try {
         const review = await Review.findById(req.params.id)
-            .populate("user", "fullName email")
-            .populate("room", "roomNumber roomType");
+            .populate("user", "fullName email phone avatar")
+            .populate("room", "roomNumber roomType images")
+            .populate("booking", "confirmationCode checkInDate checkOutDate adults children bookingStatus");
 
         if (!review) {
             return res.status(404).json({

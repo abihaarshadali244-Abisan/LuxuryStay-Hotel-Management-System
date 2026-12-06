@@ -35,6 +35,12 @@ const staffSchema = new mongoose.Schema(
             required: [true, "Position is required"],
         },
 
+        teamName: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
         department: {
             type: String,
             enum: [
@@ -44,6 +50,9 @@ const staffSchema = new mongoose.Schema(
                 "Security",
                 "Management",
                 "Maintenance",
+                "Spa",
+                "Kids Area",
+                "Gym",
             ],
             required: true,
         },
@@ -63,6 +72,17 @@ const staffSchema = new mongoose.Schema(
             type: String,
             enum: ["Active", "Inactive"],
             default: "Active",
+        },
+
+        availability: {
+            type: String,
+            enum: ["Available", "Not Available"],
+            default: "Not Available",
+        },
+
+        availabilityUpdatedAt: {
+            type: Date,
+            default: Date.now,
         },
 
         address: {

@@ -26,6 +26,7 @@ import demandForecastRoutes from "./routes/demandForecastRoutes.js";
 import pricingAnalyticsRoutes from "./routes/pricingAnalyticsRoutes.js";
 import preferenceRoutes from "./routes/preferenceRoutes.js";
 import roomKeyRoutes from "./routes/roomKeyRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
 
 const app = express();
 
@@ -49,9 +50,15 @@ app.use(cookieParser());
 // GLOBAL API RATE LIMITER
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 200,
+    // The dashboard loads a dozen reports per view and polls on refresh, so the
+    // general API budget is generous; sign-in/registration keep their own
+    // stricter limiter in routes/authRoutes.js.
+    limit: 2000,
     standardHeaders: true,
     legacyHeaders: false,
+    // Reads are not throttled: the dashboard fires many GETs at once, while
+    // write endpoints stay protected.
+    skip: (req) => req.method === "GET",
     message: {
         success: false,
         message: "Too many requests. Please try again later.",
@@ -81,6 +88,7 @@ app.use("/api/demand-forecast", demandForecastRoutes);
 app.use("/api/pricing-analytics", pricingAnalyticsRoutes);
 app.use("/api/preferences", preferenceRoutes);
 app.use("/api/room-keys", roomKeyRoutes);
+app.use("/api/contacts", contactRoutes);
 
 // HOME ROUTE
 app.get("/", (req, res) => {

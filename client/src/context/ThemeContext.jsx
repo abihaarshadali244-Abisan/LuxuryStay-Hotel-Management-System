@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-const STORAGE_KEY = "luxurystay_theme";
+const STORAGE_KEY = "luxurystay_theme_v2";
 const ThemeContext = createContext(null);
 
 const readStoredTheme = () => {
@@ -10,10 +10,8 @@ const readStoredTheme = () => {
   } catch {
     /* storage unavailable */
   }
-  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches) {
-    return "light";
-  }
-  return "dark";
+  // Default to light mode so the site opens bright; dark is available via toggle.
+  return "light";
 };
 
 export function ThemeProvider({ children }) {

@@ -53,7 +53,28 @@ const bookingSchema = new mongoose.Schema(
             min: 0,
         },
 
-        // Total booking price
+        // Add-ons selected with the reservation (breakfast, lunch, dinner, spa, gym, kids area, ...)
+        addons: {
+            type: [
+                new mongoose.Schema(
+                    {
+                        name: { type: String, required: true, trim: true },
+                        price: { type: Number, required: true, min: 0, default: 0 },
+                    },
+                    { _id: false },
+                ),
+            ],
+            default: [],
+        },
+
+        // Total price of selected add-ons (stored for invoice/reporting)
+        addonsTotal: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
+
+        // Total booking price (room + add-ons)
         totalPrice: {
             type: Number,
             required: true,

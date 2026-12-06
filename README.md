@@ -1,6 +1,33 @@
-# LuxuryStay Hotel Management System (Backend API)
+# LuxuryStay Hotel Management System
 
-A scalable, role-based Hotel Management System (HMS) backend built with **Node.js**, **Express 5**, and **MongoDB (Mongoose)** for **LuxuryStay Hospitality**.
+A role-based Hotel Management System (HMS) for **LuxuryStay Hospitality**, with a React frontend and a **Node.js**, **Express 5**, and **MongoDB (Mongoose)** backend.
+
+## Project Folders
+
+- `client/` — React frontend powered by Vite
+- `server/` — Express API and MongoDB connection
+
+## Run the Application
+
+Make sure MongoDB is running and keep the existing `server/.env` MongoDB settings unchanged. Open two terminals from the project root.
+
+**Terminal 1 — backend:**
+
+```powershell
+cd .\server
+npm install
+npm run dev
+```
+
+**Terminal 2 — frontend:**
+
+```powershell
+cd .\client
+npm install
+npm run dev
+```
+
+Open the frontend URL shown by Vite (normally `http://127.0.0.1:5173`). The frontend proxies API requests to the backend at `http://127.0.0.1:5000`.
 
 ---
 
@@ -16,44 +43,16 @@ A scalable, role-based Hotel Management System (HMS) backend built with **Node.j
 
 ---
 
-## Setup & Installation
+## Backend Utilities
 
-1. **Install dependencies:**
-   ```bash
-   cd server
-   npm install
-   ```
+Run these commands from the `server/` folder:
 
-2. **Configure environment variables:**
-   Copy `server/.env.example` to `server/.env` and set your MongoDB URI, `JWT_SECRET`, and optional SMTP credentials:
-   ```env
-   PORT=5000
-   CLIENT_URL=http://localhost:5173
-   MONGO_URI=mongodb://127.0.0.1:27017/LuxuryStayDB
-   JWT_SECRET=your_super_secret_jwt_key
-   JWT_EXPIRES_IN=1d
-   ```
-
-3. **Create initial Admin account (optional):**
-   ```bash
-   node scripts/createAdmin.js
-   ```
-
-4. **Start the server:**
-   ```bash
-   npm run dev     # Development (nodemon)
-   npm start       # Production
-   ```
-
-5. **Run automated tests:**
-   ```bash
-   npm test
-   ```
-
-6. **Run database backup:**
-   ```bash
-   npm run backup
-   ```
+```powershell
+npm test                 # Run automated tests
+npm start                # Start backend without nodemon
+npm run backup           # Run a database backup
+node scripts/createAdmin.js  # Optional: create an initial admin account
+```
 
 ---
 

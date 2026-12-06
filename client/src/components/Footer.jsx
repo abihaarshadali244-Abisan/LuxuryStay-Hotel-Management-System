@@ -13,7 +13,7 @@ export default function Footer() {
                 <small>Hospitality</small>
               </span>
             </Link>
-            <p style={{ maxWidth: "32ch", fontSize: "0.9rem", color: "var(--muted)" }}>
+            <p style={{ maxWidth: "32ch", fontSize: "0.9rem", color: "#fcfaf6" }}>
               A high-end hotel chain built on quiet luxury — suites, signature dining and service
               that remembers your name.
             </p>
@@ -24,27 +24,27 @@ export default function Footer() {
           </div>
 
           <div>
-            <h4>Stay</h4>
+            <h4 style={{ fontWeight: 700, fontSize: "14px" }}>Stay</h4>
             <ul>
               <li><Link to="/rooms">Suites &amp; rooms</Link></li>
-              <li><a href="/#experiences">Experiences</a></li>
-              <li><a href="/#dining">Dining</a></li>
-              <li><Link to="/dashboard">Guest dashboard</Link></li>
+              <li><Link to="/experiences">Experiences</Link></li>
+              <li><Link to="/about">About Us</Link></li>
+              <li><Link to="/contact">Contact</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4>Resort</h4>
+            <h4 style={{ fontWeight: 700, fontSize: "14px" }}>Resort</h4>
             <ul>
-              <li><a href="/#about">Our story</a></li>
-              <li><a href="/#contact">Contact</a></li>
-              <li><a href="/#contact">Careers</a></li>
-              <li><a href="/#contact">Accessibility</a></li>
+              <li><Link to="/reviews">Reviews</Link></li>
+              <li><Link to="/careers">Careers</Link></li>
+              <li><Link to="/privacy">Privacy policy</Link></li>
+              <li><Link to="/terms">Terms &amp; conditions</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4>Reservations</h4>
+            <h4 style={{ fontWeight: 700, fontSize: "14px" }}>Reservations</h4>
             <ul>
               <li>+92 21 5555 0100</li>
               <li>stay@luxurystay.com</li>
@@ -56,7 +56,9 @@ export default function Footer() {
 
         <div className="footer__bottom">
           <span>© {new Date().getFullYear()} LuxuryStay Hospitality. All rights reserved.</span>
-          <span>Crafted with care · Privacy · Terms</span>
+          <span>
+            Crafted with care · <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
+          </span>
         </div>
       </div>
     </footer>

@@ -6,7 +6,7 @@ import dotenv from "dotenv";
 import connectDB from "../config/db.js";
 import User from "../models/User.js";
 
-dotenv.config();
+dotenv.config({ override: true });
 
 const createAdmin = async () => {
     try {

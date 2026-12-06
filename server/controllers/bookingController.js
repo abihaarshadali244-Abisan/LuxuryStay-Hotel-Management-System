@@ -25,6 +25,7 @@ export const createBooking = async (req, res) => {
             children,
             specialRequests,
             confirmImmediately,
+            addons,
         } = req.body;
 
         const isStaff = STAFF_ROLES.includes(req.user.role);
@@ -76,14 +77,42 @@ export const createBooking = async (req, res) => {
             (checkOut - checkIn) / (1000 * 60 * 60 * 24)
         );
 
-        const totalPrice = nights * selectedRoom.pricePerNight;
+        const safeAddons = Array.isArray(addons)
+            ? addons
+                  .filter((item) => item && item.name)
+                  .map((item) => ({
+                      name: String(item.name).trim(),
+                      price: Number(item.price) || 0,
+                  }))
+            : [];
+        const addonsPerNight = safeAddons.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+        const addonsTotal = addonsPerNight * nights;
+        const totalPrice = nights * selectedRoom.pricePerNight + addonsTotal;
 
         const totalGuests = (adults || 1) + (children || 0);
 
-        if (totalGuests > selectedRoom.capacity) {
+        // Per-room-type occupancy rule: max 2 adults; Standard/Deluxe: max 3 children; Luxury: max 2 children
+        const maxAdults = 2;
+        const maxChildren = selectedRoom.roomType === "Luxury" ? 2 : 3;
+        if ((adults || 1) > maxAdults) {
             return res.status(400).json({
                 success: false,
-                message: `Room capacity is ${selectedRoom.capacity} guests only.`,
+                message: `Maximum ${maxAdults} adults allowed in a ${selectedRoom.roomType} room.`,
+            });
+        }
+        if ((children || 0) > maxChildren) {
+            return res.status(400).json({
+                success: false,
+                message: `Maximum ${maxChildren} children allowed in a ${selectedRoom.roomType} room.`,
+            });
+        }
+
+        const policyMaxGuests = maxAdults + maxChildren;
+        const allowedGuests = Math.max(selectedRoom.capacity || 0, policyMaxGuests);
+        if (totalGuests > allowedGuests) {
+            return res.status(400).json({
+                success: false,
+                message: `Room allows maximum ${allowedGuests} guests (${maxAdults} adults, ${maxChildren} children).`,
             });
         }
 
@@ -117,6 +146,8 @@ export const createBooking = async (req, res) => {
             adults: adults || 1,
             children: children || 0,
             totalPrice,
+            addons: safeAddons,
+            addonsTotal,
             bookingStatus,
             specialRequests,
             createdBy: req.user.id,
@@ -378,7 +409,7 @@ export const assignRoomToBooking = async (req, res) => {
         );
 
         booking.room = newRoom._id;
-        booking.totalPrice = nights * newRoom.pricePerNight;
+        booking.totalPrice = nights * newRoom.pricePerNight + (booking.addonsTotal || 0);
         await booking.save();
 
         if (oldRoomId && oldRoomId.toString() !== newRoom._id.toString()) {

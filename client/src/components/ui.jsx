@@ -79,11 +79,23 @@ export function StatusPill({ value }) {
   return <span className={`pill ${tone ? `pill--${tone}` : ""}`}>{label}</span>;
 }
 
-/** Counts up to a number once it scrolls into view. */
-export function AnimatedNumber({ value = 0, prefix = "", suffix = "", decimals = 0, duration = 900 }) {
+/** Counts up to a number once it scrolls into view. With `loop`, it counts up, rests, counts back down, rests, and repeats. */
+export function AnimatedNumber({
+  value = 0,
+  prefix = "",
+  suffix = "",
+  decimals = 0,
+  duration = 900,
+  loop = false,
+}) {
   const [display, setDisplay] = useState(0);
   const ref = useRef(null);
   const started = useRef(false);
+  const displayRef = useRef(0);
+
+  useEffect(() => {
+    displayRef.current = display;
+  }, [display]);
 
   useEffect(() => {
     const node = ref.current;
@@ -93,28 +105,61 @@ export function AnimatedNumber({ value = 0, prefix = "", suffix = "", decimals =
     const target = Number(value) || 0;
 
     if (reduce || typeof IntersectionObserver === "undefined") {
+      displayRef.current = target;
       setDisplay(target);
       return undefined;
     }
 
+    const REST = 700; // gap between runs — under a second
     let frame = 0;
-    const run = () => {
+    let timer = 0;
+    let cancelled = false;
+
+    const animate = (from, to, onEnd) => {
       const start = performance.now();
       const tick = (now) => {
+        if (cancelled) return;
         const progress = Math.min((now - start) / duration, 1);
         const eased = 1 - (1 - progress) ** 3;
-        setDisplay(target * eased);
+        const next = from + (to - from) * eased;
+        displayRef.current = next;
+        setDisplay(next);
         if (progress < 1) frame = requestAnimationFrame(tick);
+        else onEnd();
       };
       frame = requestAnimationFrame(tick);
     };
+
+    const cycle = () => {
+      animate(0, target, () => {
+        if (!loop) return;
+        timer = window.setTimeout(() => {
+          if (cancelled) return;
+          animate(target, 0, () => {
+            if (!loop || cancelled) return;
+            timer = window.setTimeout(cycle, REST);
+          });
+        }, REST);
+      });
+    };
+
+    // Already on screen and the number changed (a record was added or deleted):
+    // glide from the value on screen to the new one instead of restarting at zero.
+    if (started.current && !loop) {
+      animate(displayRef.current, target, () => {});
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(frame);
+        window.clearTimeout(timer);
+      };
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && !started.current) {
             started.current = true;
-            run();
+            cycle();
             observer.unobserve(node);
           }
         });
@@ -125,10 +170,12 @@ export function AnimatedNumber({ value = 0, prefix = "", suffix = "", decimals =
     observer.observe(node);
 
     return () => {
+      cancelled = true;
       observer.disconnect();
       cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
-  }, [value, duration]);
+  }, [value, duration, loop]);
 
   const formatted =
     decimals > 0
@@ -169,8 +216,8 @@ function Sparkline({ values = [], width = 240, height = 54 }) {
     >
       <defs>
         <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgba(211,175,106,0.4)" />
-          <stop offset="100%" stopColor="rgba(211,175,106,0)" />
+          <stop offset="0%" stopColor="rgba(186,148,88,0.4)" />
+          <stop offset="100%" stopColor="rgba(186,148,88,0)" />
         </linearGradient>
       </defs>
       <path d={area} fill="url(#sparkFill)" />

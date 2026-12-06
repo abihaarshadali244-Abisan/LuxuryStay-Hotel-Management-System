@@ -9,7 +9,9 @@ import {
   pickList,
   pickObject,
 } from "../api";
+import Tilt from "../components/TiltCard";
 import {
+  AnimatedNumber,
   Banner,
   BarChart3D,
   Empty,
@@ -30,6 +32,8 @@ const NAV = [
   { key: "rooms", label: "Rooms", icon: "▦", roles: ALL_STAFF },
   { key: "housekeeping", label: "Housekeeping", icon: "✦", roles: ALL_STAFF },
   { key: "maintenance", label: "Maintenance", icon: "⚙", roles: ALL_STAFF },
+  { key: "contacts", label: "Contacts", icon: "✉", roles: ALL_STAFF },
+  { key: "reviews", label: "Reviews", icon: "★", roles: ["admin"] },
   { key: "invoices", label: "Billing", icon: "₨", roles: ["admin", "manager", "receptionist", "guest"] },
   { key: "guests", label: "Guests", icon: "☺", roles: ["admin", "manager", "receptionist"] },
   { key: "staff", label: "Team", icon: "❖", roles: MANAGERS },
@@ -101,6 +105,8 @@ export default function Dashboard() {
   const [rooms, setRooms] = useState([]);
   const [housekeeping, setHousekeeping] = useState([]);
   const [maintenance, setMaintenance] = useState([]);
+  const [contacts, setContacts] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [guests, setGuests] = useState([]);
   const [staffList, setStaffList] = useState([]);
@@ -119,6 +125,21 @@ export default function Dashboard() {
     amenities: "WiFi, AC, Mini Bar",
   });
   const [roomFormError, setRoomFormError] = useState("");
+
+  const [staffModal, setStaffModal] = useState(false);
+  const [staffForm, setStaffForm] = useState({
+    fullName: "",
+    email: "",
+    password: "",
+    phone: "",
+    position: "",
+    department: "Reception",
+    salary: 50000,
+    address: "",
+    teamName: "",
+    availability: "Not Available",
+  });
+  const [staffFormError, setStaffFormError] = useState("");
   const [settingsForm, setSettingsForm] = useState({ taxRate: 10, currency: "PKR" });
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -138,6 +159,10 @@ export default function Dashboard() {
         jobs.stats = api("/dashboard/stats");
         jobs.housekeeping = api("/housekeeping");
         jobs.maintenance = api("/maintenance");
+        jobs.contacts = api("/contacts");
+      }
+      if (isAdmin) {
+        jobs.reviews = api("/reviews");
       }
       if (canFrontDesk || role === "guest") jobs.invoices = api("/invoices");
       if (isManager) {
@@ -165,6 +190,8 @@ export default function Dashboard() {
       setStats(object("stats", ["stats"]));
       setHousekeeping(list("housekeeping", ["tasks", "housekeeping"]));
       setMaintenance(list("maintenance", ["requests", "maintenance"]));
+      setContacts(list("contacts", ["contacts"]));
+      setReviews(list("reviews", ["reviews"]));
       setInvoices(list("invoices", ["invoices"]));
       setGuests(list("guests", ["guests", "users"]));
       setStaffList(list("staff", ["staff"]));
@@ -281,9 +308,150 @@ export default function Dashboard() {
         { label: "Membership", value: user?.role || "guest", icon: "◉", note: user?.email || "" },
       ];
 
+  // ---------- overview record book ----------
+  // Every dashboard section that holds records, counted straight from the
+  // loaded data — so adding or deleting a record moves these numbers with it.
+  const recordSections = [
+    {
+      key: "bookings",
+      label: "Reservations",
+      short: "Res.",
+      icon: "▤",
+      value: bookings.length,
+      note: `${bookings.filter((booking) => booking.bookingStatus === "Pending").length} pending`,
+    },
+    {
+      key: "rooms",
+      label: "Rooms",
+      short: "Rooms",
+      icon: "▦",
+      value: rooms.length,
+      note: `${rooms.filter((room) => room.status === "Occupied").length} occupied`,
+    },
+    {
+      key: "housekeeping",
+      label: "Housekeeping",
+      short: "HK",
+      icon: "✦",
+      value: housekeeping.length,
+      note: `${housekeeping.filter((task) => task.status !== "Completed").length} open`,
+    },
+    {
+      key: "maintenance",
+      label: "Maintenance",
+      short: "Maint.",
+      icon: "⚙",
+      value: maintenance.length,
+      note: `${maintenance.filter((item) => item.status !== "Resolved").length} open`,
+    },
+    {
+      key: "contacts",
+      label: "Contacts",
+      short: "Contacts",
+      icon: "✉",
+      value: contacts.length,
+      note: "enquiries in inbox",
+    },
+    {
+      key: "reviews",
+      label: "Reviews",
+      short: "Reviews",
+      icon: "★",
+      value: reviews.length,
+      note: "guest reviews",
+    },
+    {
+      key: "invoices",
+      label: "Billing",
+      short: "Billing",
+      icon: "₨",
+      value: invoices.length,
+      note: `${invoices.filter((invoice) => invoice.paymentStatus !== "Paid").length} unpaid`,
+    },
+    {
+      key: "guests",
+      label: "Guests",
+      short: "Guests",
+      icon: "☺",
+      value: guests.length,
+      note: "guest profiles",
+    },
+    {
+      key: "staff",
+      label: "Team",
+      short: "Team",
+      icon: "❖",
+      value: staffList.length,
+      note: "team members",
+    },
+  ].filter((section) => nav.some((item) => item.key === section.key));
+
+  const totalRecords = recordSections.reduce((sum, section) => sum + section.value, 0);
+  const sectionChart = recordSections.map((section, index) => ({
+    label: section.short,
+    value: section.value,
+    delay: index * 60,
+  }));
+
   // ---------- views ----------
   const renderOverview = () => (
     <div className="stack">
+      <div className="panel rec-deck">
+        <div className="panel__head">
+          <div>
+            <h3>Record book</h3>
+            <small>Every dashboard section, counted live</small>
+          </div>
+          <span className="pill pill--gold">3D · live</span>
+        </div>
+
+        <div className="rec-deck__body">
+          <div className="rec-deck__total">
+            <span className="rec-deck__cap">Total records</span>
+            <b className="rec-deck__num">
+              <AnimatedNumber value={totalRecords} duration={1100} />
+            </b>
+            <span className="rec-deck__note">
+              Add or delete a record anywhere in the dashboard and these totals, bars and cards move
+              with it.
+            </span>
+          </div>
+
+          <div className="rec-deck__chart">
+            <BarChart3D items={sectionChart} formatter={(value) => `${value}`} />
+          </div>
+        </div>
+      </div>
+
+      <div className="rec-grid">
+        {recordSections.map((section, index) => (
+          <Tilt
+            key={section.key}
+            max={12}
+            lift={10}
+            className="rec-card"
+            style={{ "--i": index }}
+            role="button"
+            tabIndex={0}
+            aria-label={`Open ${section.label}, ${section.value} records`}
+            onClick={() => setTab(section.key)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setTab(section.key);
+              }
+            }}
+          >
+            <span className="rec-card__icon" aria-hidden="true">{section.icon}</span>
+            <b className="rec-card__num">
+              <AnimatedNumber value={section.value} duration={900} />
+            </b>
+            <span className="rec-card__label">{section.label}</span>
+            <span className="rec-card__note">{section.note}</span>
+          </Tilt>
+        ))}
+      </div>
+
       <div className="kpis">
         {kpis.map((kpi, index) => (
           <KpiCard key={kpi.label} {...kpi} delay={index * 60} spark={isStaff ? revenueSeries.map((point) => point.value) : undefined} />
@@ -677,6 +845,104 @@ export default function Dashboard() {
     </div>
   );
 
+  const renderContacts = () => (
+    <div className="panel">
+      <div className="panel__head">
+        <div>
+          <h3>Contact messages</h3>
+          <small>{contacts.filter((c) => c.status === "New").length} new · {contacts.length} total</small>
+        </div>
+      </div>
+
+      <Table
+        columns={[
+          { key: "name", label: "Name", render: (row) => <span className="cell-strong">{row.name}</span> },
+          { key: "email", label: "Email", render: (row) => row.email },
+          { key: "subject", label: "Subject", render: (row) => row.subject || "—" },
+          { key: "message", label: "Message", render: (row) => <span style={{ maxWidth: 260, display: "inline-block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{row.message}</span> },
+          { key: "status", label: "Status", render: (row) => <StatusPill value={row.status} /> },
+          { key: "date", label: "Received", render: (row) => formatDate(row.createdAt) },
+          {
+            key: "action",
+            label: "",
+            render: (row) =>
+              row.status === "Replied" ? (
+                <span className="cell-muted">Replied</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={busyId === `ct-${row._id}`}
+                  onClick={() =>
+                    act(
+                      `ct-${row._id}`,
+                      `/contacts/${row._id}/status`,
+                      { method: "PATCH", body: { status: "Replied" } },
+                      "Contact replied mark ho gaya.",
+                    )
+                  }
+                >
+                  Mark replied
+                </button>
+              ),
+          },
+        ]}
+        rows={contacts.map((item) => ({ key: item._id, data: item }))}
+        empty="Koi contact message nahi"
+      />
+    </div>
+  );
+
+  const renderReviews = () => (
+    <div className="panel">
+      <div className="panel__head">
+        <div>
+          <h3>Guest reviews</h3>
+          <small>{reviews.length} reviews · {reviews.filter((r) => r.rating >= 4).length} positive · {reviews.filter((r) => r.rating <= 2).length} negative</small>
+        </div>
+      </div>
+
+      <Table
+        columns={[
+          { key: "guest", label: "Guest", render: (row) => (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <span className="avatar" style={{ width: 28, height: 28, fontSize: "0.64rem" }}>
+                {initials(row.user?.fullName || row.user?.name || "G")}
+              </span>
+              <span>
+                <span className="cell-strong" style={{ display: "block" }}>{row.user?.fullName || "Guest"}</span>
+                <small className="cell-muted">{row.user?.email || ""}</small>
+              </span>
+            </span>
+          ) },
+          { key: "phone", label: "Phone", render: (row) => row.phone || row.user?.phone || "—" },
+          { key: "rating", label: "Rating", render: (row) => (
+            <span style={{ color: "var(--gold)", letterSpacing: "0.1em" }}>
+              {"★".repeat(row.rating)}{"☆".repeat(5 - row.rating)}
+            </span>
+          ) },
+          { key: "guests", label: "Guests stayed", render: (row) => row.numberOfGuests || row.booking?.adults || "—" },
+          { key: "stay", label: "Stay", render: (row) =>
+            row.checkInDate && row.checkOutDate
+              ? `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}`
+              : row.booking
+                ? `${formatDate(row.booking.checkInDate)} → ${formatDate(row.booking.checkOutDate)}`
+                : "—" },
+          { key: "room", label: "Room", render: (row) => row.room ? `${row.room.roomType} · ${row.room.roomNumber}` : (row.roomType || row.category || "Hotel") },
+          { key: "category", label: "About", render: (row) => row.category || "Hotel" },
+          { key: "comment", label: "Review", render: (row) => (
+            <span style={{ maxWidth: 260, display: "inline-block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={row.comment}>
+              {row.comment}
+            </span>
+          ) },
+          { key: "date", label: "Posted", render: (row) => formatDate(row.createdAt) },
+        ]}
+        rows={reviews.map((item) => ({ key: item._id, data: item }))}
+        empty="Koi review nahi"
+      />
+    </div>
+  );
+
   const renderInvoices = () => (
     <div className="panel">
       <div className="panel__head">
@@ -772,8 +1038,13 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Team roster</h3>
-          <small>{staffList.length} staff profiles</small>
+          <small>{staffList.length} staff profiles · aaj availability update karein</small>
         </div>
+        {isAdmin ? (
+          <button type="button" className="btn btn--sm" onClick={() => setStaffModal(true)}>
+            Add new team
+          </button>
+        ) : null}
       </div>
 
       <Table
@@ -787,9 +1058,36 @@ export default function Dashboard() {
               </span>
             ),
           },
+          { key: "email", label: "Email", render: (row) => row.email || row.user?.email || "—" },
           { key: "position", label: "Position", render: (row) => row.position || "—" },
+          { key: "teamName", label: "Team", render: (row) => row.teamName || "—" },
           { key: "department", label: "Department", render: (row) => row.department || "—" },
           { key: "role", label: "Role", render: (row) => <StatusPill value={row.user?.role || row.role || "staff"} /> },
+          {
+            key: "availability",
+            label: "Today",
+            render: (row) => (
+              <select
+                className="select"
+                style={{ padding: "8px 34px 8px 12px", fontSize: "0.82rem" }}
+                value={row.availability || "Not Available"}
+                disabled={busyId === `avail-${row._id}`}
+                aria-label={`Today availability for ${row.fullName || row.user?.fullName || "staff"}`}
+                onChange={(event) =>
+                  act(
+                    `avail-${row._id}`,
+                    `/staff/${row._id}`,
+                    { method: "PUT", body: { availability: event.target.value } },
+                    `${row.fullName || "Staff"} → ${event.target.value}`,
+                  )
+                }
+              >
+                {["Available", "Not Available"].map((status) => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
+              </select>
+            ),
+          },
           { key: "status", label: "Status", render: (row) => <StatusPill value={row.status || row.user?.status} /> },
         ]}
         rows={staffList.map((member) => ({ key: member._id, data: member }))}
@@ -1087,6 +1385,8 @@ export default function Dashboard() {
     rooms: renderRooms,
     housekeeping: renderHousekeeping,
     maintenance: renderMaintenance,
+    contacts: renderContacts,
+    reviews: renderReviews,
     invoices: renderInvoices,
     guests: renderGuests,
     staff: renderTeam,
@@ -1319,6 +1619,191 @@ export default function Dashboard() {
             </div>
 
             <button type="submit" className="btn">Add room</button>
+          </form>
+        </Modal>
+      ) : null}
+
+      {staffModal ? (
+        <Modal
+          title="Add team member"
+          subtitle="Staff profile + login account backend me turant banega"
+          onClose={() => setStaffModal(false)}
+        >
+          <form
+            className="auth__form"
+            style={{ width: "100%", marginTop: 0 }}
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setStaffFormError("");
+              try {
+                await api("/staff", {
+                  method: "POST",
+                  body: {
+                    fullName: staffForm.fullName.trim(),
+                    email: staffForm.email.trim(),
+                    password: staffForm.password,
+                    phone: staffForm.phone.trim(),
+                    position: staffForm.position.trim(),
+                    department: staffForm.department,
+                    salary: Number(staffForm.salary),
+                    address: staffForm.address,
+                    teamName: staffForm.teamName,
+                    availability: staffForm.availability,
+                  },
+                });
+                setStaffModal(false);
+                notify(`${staffForm.fullName} team me add ho gaya.`);
+                setStaffForm({
+                  fullName: "",
+                  email: "",
+                  password: "",
+                  phone: "",
+                  position: "",
+                  department: "Reception",
+                  salary: 50000,
+                  address: "",
+                  teamName: "",
+                  availability: "Not Available",
+                });
+                await load(true);
+              } catch (err) {
+                setStaffFormError(err.message);
+              }
+            }}
+          >
+            {staffFormError ? <div className="form-error">{staffFormError}</div> : null}
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="staffName">Full name</label>
+                <input
+                  id="staffName"
+                  className="input"
+                  value={staffForm.fullName}
+                  onChange={(event) => setStaffForm({ ...staffForm, fullName: event.target.value })}
+                  placeholder="Ayesha Khan"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="staffEmail">Email</label>
+                <input
+                  id="staffEmail"
+                  className="input"
+                  type="email"
+                  value={staffForm.email}
+                  onChange={(event) => setStaffForm({ ...staffForm, email: event.target.value })}
+                  placeholder="ayesha@luxurystay.com"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="staffPassword">Password</label>
+                <input
+                  id="staffPassword"
+                  className="input"
+                  type="password"
+                  value={staffForm.password}
+                  onChange={(event) => setStaffForm({ ...staffForm, password: event.target.value })}
+                  placeholder="Min 8 characters"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="staffPhone">Phone</label>
+                <input
+                  id="staffPhone"
+                  className="input"
+                  value={staffForm.phone}
+                  onChange={(event) => setStaffForm({ ...staffForm, phone: event.target.value })}
+                  placeholder="03001234567"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="staffPosition">Position</label>
+                <input
+                  id="staffPosition"
+                  className="input"
+                  value={staffForm.position}
+                  onChange={(event) => setStaffForm({ ...staffForm, position: event.target.value })}
+                  placeholder="Front Desk Officer"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="staffDepartment">Department</label>
+                <select
+                  id="staffDepartment"
+                  className="select"
+                  value={staffForm.department}
+                  onChange={(event) => setStaffForm({ ...staffForm, department: event.target.value })}
+                >
+                  {["Reception", "Housekeeping", "Kitchen", "Security", "Management", "Maintenance", "Spa", "Kids Area", "Gym"].map((item) => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="staffSalary">Salary</label>
+                <input
+                  id="staffSalary"
+                  className="input"
+                  type="number"
+                  min="0"
+                  value={staffForm.salary}
+                  onChange={(event) => setStaffForm({ ...staffForm, salary: event.target.value })}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="staffTeam">Team name</label>
+                <input
+                  id="staffTeam"
+                  className="input"
+                  value={staffForm.teamName}
+                  onChange={(event) => setStaffForm({ ...staffForm, teamName: event.target.value })}
+                  placeholder="Front Desk Team"
+                />
+              </div>
+            </div>
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="staffAvailability">Today availability</label>
+                <select
+                  id="staffAvailability"
+                  className="select"
+                  value={staffForm.availability}
+                  onChange={(event) => setStaffForm({ ...staffForm, availability: event.target.value })}
+                >
+                  {["Available", "Not Available"].map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="staffAddress">Address</label>
+              <input
+                id="staffAddress"
+                className="input"
+                value={staffForm.address}
+                onChange={(event) => setStaffForm({ ...staffForm, address: event.target.value })}
+              />
+            </div>
+
+            <button type="submit" className="btn">Add new team</button>
           </form>
         </Modal>
       ) : null}
