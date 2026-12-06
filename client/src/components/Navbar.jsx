@@ -30,7 +30,7 @@ export default function Navbar() {
   }, [location.pathname, location.hash]);
 
   return (
-    <header className={`nav ${stuck ? "is-stuck" : ""}`}>
+    <header className={`nav ${stuck ? "is-stuck" : ""} ${location.pathname === "/" ? "nav--over-hero" : ""}`}>
       <div className="container nav__inner">
         <Link to="/" className="brand" aria-label="LuxuryStay home">
           <span className="brand__mark">LS</span>
