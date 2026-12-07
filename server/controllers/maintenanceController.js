@@ -154,6 +154,14 @@ export const updateMaintenanceStatus = async (req, res) => {
 
         await maintenance.save();
 
+        // Resolving a request puts the room back into service automatically.
+        if (status === "Resolved") {
+            await Room.updateOne(
+                { _id: maintenance.room, status: "Maintenance" },
+                { $set: { status: "Available" } },
+            );
+        }
+
         res.status(200).json({
             success: true,
             message: `Maintenance status updated to ${maintenance.status}!`,

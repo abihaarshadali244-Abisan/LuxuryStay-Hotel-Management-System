@@ -1,5 +1,6 @@
 import Room from "../models/Room.js";
 import Booking from "../models/Booking.js";
+import Maintenance from "../models/Maintenance.js";
 import { notifyRoles } from "../utils/notificationHelper.js";
 
 const ROOM_ALLOWED_FIELDS = [
@@ -220,7 +221,7 @@ export const updateRoom = async (req, res) => {
 // ==================================
 export const updateRoomStatus = async (req, res) => {
     try {
-        const { status } = req.body;
+        const { status, title, description, category, priority } = req.body;
         const allowedStatuses = [
             "Available",
             "Occupied",
@@ -244,8 +245,54 @@ export const updateRoomStatus = async (req, res) => {
             });
         }
 
+        const previousStatus = room.status;
         room.status = status;
         await room.save();
+
+        // Flagging a room for maintenance opens a maintenance ticket so the
+        // maintenance board (and its reporting) always reflects the room state.
+        // When the room comes back into service, open tickets for it are closed.
+        if (status === "Maintenance") {
+            const openTicket = await Maintenance.findOne({
+                room: room._id,
+                status: { $nin: ["Resolved", "Closed"] },
+            });
+
+            if (openTicket) {
+                if (title) openTicket.title = title.trim();
+                if (description) openTicket.description = description.trim();
+                if (category) openTicket.category = category;
+                if (priority) openTicket.priority = priority;
+                await openTicket.save();
+            } else {
+                await Maintenance.create({
+                    room: room._id,
+                    reportedBy: req.user.id,
+                    title:
+                        (title || "").trim() ||
+                        `${category || "Other"} maintenance required`,
+                    description:
+                        (description || "").trim() ||
+                        `Room ${room.roomNumber} (${room.roomType}) was marked for maintenance from the room inventory.`,
+                    category: category || "Other",
+                    priority: priority || "Medium",
+                    status: "Pending",
+                });
+            }
+        }
+
+        if (previousStatus === "Maintenance" && status !== "Maintenance") {
+            await Maintenance.updateMany(
+                { room: room._id, status: { $nin: ["Resolved", "Closed"] } },
+                {
+                    $set: {
+                        status: "Resolved",
+                        resolvedAt: new Date(),
+                        resolutionNotes: `Room ${room.roomNumber} returned to service (${status}).`,
+                    },
+                },
+            );
+        }
 
         if (status === "Maintenance" || status === "Available") {
             await notifyRoles({

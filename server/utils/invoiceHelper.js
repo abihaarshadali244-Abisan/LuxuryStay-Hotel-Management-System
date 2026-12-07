@@ -76,7 +76,9 @@ export async function generateInvoiceForBooking({
         },
     ]);
 
-    const alreadyPaid = completedPayments[0]?.totalPaid || 0;
+    // A booking marked Paid counts as settled even before a Payment record exists.
+    const markedPaid = booking.paymentStatus === "Paid" ? totalAmount : 0;
+    const alreadyPaid = Math.max(completedPayments[0]?.totalPaid || 0, markedPaid);
     const amountPaid = Number(Math.min(alreadyPaid, totalAmount).toFixed(2));
     const balanceDue = Number(Math.max(0, totalAmount - amountPaid).toFixed(2));
     const paymentStatus =

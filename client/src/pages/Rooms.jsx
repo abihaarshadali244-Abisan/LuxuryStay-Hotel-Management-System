@@ -5,7 +5,7 @@ import Hero from "../components/Hero";
 import Tilt from "../components/TiltCard";
 import { Banner, Drawer, Empty, Loader, Modal, StatusPill } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
-import { api, formatMoney, pickList } from "../api";
+import { api, formatMoney, getToken, pickList } from "../api";
 
 const IMAGE_BY_TYPE = {
   Standard: "/images/deluxe.jpg",
@@ -72,7 +72,7 @@ export default function Rooms() {
   });
   const [bookingError, setBookingError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState("");
+  const [bookingConfirm, setBookingConfirm] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -116,7 +116,7 @@ export default function Rooms() {
     }
     setDetailRoom(null);
     setBookingError("");
-    setSuccess("");
+    setBookingConfirm(null);
     setSelectedAddons([]);
     setBookingRoom(room);
   };
@@ -170,17 +170,43 @@ export default function Rooms() {
           addons: selectedAddons.map((item) => ({ name: item.name, price: item.price })),
         },
       });
-      setBookingRoom(null);
-      setSuccess(
-        `Reservation request bhej diya — confirmation code: ${
-          res?.confirmationCode || res?.booking?.confirmationCode || "email par"
-        }.`,
-      );
+      setBookingConfirm({
+        bookingId: res?.booking?._id || res?._id || "",
+        code: res?.confirmationCode || res?.booking?.confirmationCode || "",
+        room: `${bookingRoom.roomType} · ${bookingRoom.roomNumber}`,
+        nights,
+        total: Number(res?.booking?.totalPrice) || estimate + tax,
+        invoice: res?.invoice || null,
+      });
+      setBookingError("");
       load();
     } catch (err) {
       setBookingError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const downloadInvoicePdf = async () => {
+    const invoice = bookingConfirm?.invoice;
+    if (!invoice?._id) return;
+    try {
+      const res = await fetch(`/api/invoices/${invoice._id}/print`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("The booking PDF could not be generated.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${invoice.invoiceNumber || "booking"}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setBookingError(err.message);
     }
   };
 
@@ -201,32 +227,6 @@ export default function Rooms() {
             </p>
           </Reveal>
 
-          <Reveal delay={90}>
-            <div className="stat-strip" style={{ marginTop: 28 }}>
-              <div>
-                <b>{rooms.length}</b>
-                <span>Rooms in inventory</span>
-              </div>
-              <div>
-                <b>{rooms.filter((room) => room.status === "Available").length}</b>
-                <span>Available tonight</span>
-              </div>
-              <div>
-                <b>{rooms.filter((room) => room.roomType === "Suite").length}</b>
-                <span>Suites</span>
-              </div>
-              <div>
-                <b>
-                  {rooms.length
-                    ? formatMoney(
-                        Math.min(...rooms.map((room) => Number(room.pricePerNight) || 0)),
-                      )
-                    : "—"}
-                </b>
-                <span>From, per night</span>
-              </div>
-            </div>
-          </Reveal>
         </div>
       </section>
 
@@ -266,7 +266,6 @@ export default function Rooms() {
             </div>
           </div>
 
-          {success ? <div style={{ marginBottom: 18 }}><Banner>{success}</Banner></div> : null}
           {error ? <div style={{ marginBottom: 18 }}><Banner tone="bad">{error}</Banner></div> : null}
 
           {loading ? (
@@ -472,10 +471,81 @@ export default function Rooms() {
 
       {bookingRoom ? (
         <Modal
-          title={`Reserve ${bookingRoom.roomType} · ${bookingRoom.roomNumber}`}
-          subtitle={`${formatMoney(bookingRoom.pricePerNight)} per night · sleeps ${bookingRoom.capacity} · floor ${bookingRoom.floor}`}
-          onClose={() => setBookingRoom(null)}
+          title={bookingConfirm ? "Booking confirmed" : `Reserve ${bookingRoom.roomType} · ${bookingRoom.roomNumber}`}
+          subtitle={
+            bookingConfirm
+              ? "Your reservation is saved in the hotel system"
+              : `${formatMoney(bookingRoom.pricePerNight)} per night · sleeps ${bookingRoom.capacity} · floor ${bookingRoom.floor}`
+          }
+          onClose={() => {
+            setBookingRoom(null);
+            setBookingConfirm(null);
+          }}
         >
+          {bookingConfirm ? (
+            <div style={{ display: "grid", gap: 12, padding: "4px 0" }}>
+              <div style={{ display: "grid", gap: 8, justifyItems: "center", textAlign: "center" }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 54,
+                    height: 54,
+                    borderRadius: "50%",
+                    border: "1px solid var(--line)",
+                    display: "grid",
+                    placeItems: "center",
+                    fontSize: "1.4rem",
+                    color: "var(--gold, #c9a227)",
+                  }}
+                >
+                  ✓
+                </span>
+                <h3 style={{ margin: 0 }}>Your booking is confirmed</h3>
+                <p className="form-note" style={{ margin: 0 }}>
+                  {bookingConfirm.room} · {bookingConfirm.nights} night{bookingConfirm.nights === 1 ? "" : "s"}
+                  {bookingConfirm.total ? ` · ${formatMoney(bookingConfirm.total)} due` : ""}
+                </p>
+                {bookingConfirm.code ? (
+                  <p style={{ margin: 0 }}>
+                    Confirmation code: <strong>{bookingConfirm.code}</strong>
+                  </p>
+                ) : null}
+              </div>
+
+              <p className="form-note" style={{ margin: 0, textAlign: "center" }}>
+                {bookingConfirm.invoice ? (
+                  <>
+                    Booking PDF <strong>{bookingConfirm.invoice.invoiceNumber}</strong> is saved in Billing and
+                    has been sent to <strong>{user?.email || "your email address"}</strong>.
+                  </>
+                ) : (
+                  <>Your booking PDF is available in Billing.</>
+                )}
+              </p>
+              <p className="form-note" style={{ margin: 0, textAlign: "center" }}>
+                You will pay in cash at the hotel. When you arrive, show this PDF at the reception desk —
+                after the cash payment is received, you will be given your room keys.
+              </p>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={downloadInvoicePdf}
+                disabled={!bookingConfirm.invoice}
+              >
+                Download booking PDF
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setBookingRoom(null);
+                  setBookingConfirm(null);
+                }}
+              >
+                Done
+              </button>
+            </div>
+          ) : (
           <form className="auth__form" style={{ width: "100%", marginTop: 0 }} onSubmit={submitBooking}>
             {bookingError ? <div className="form-error">{bookingError}</div> : null}
 
@@ -615,6 +685,7 @@ export default function Rooms() {
               {submitting ? "Sending request…" : "Request reservation"}
             </button>
           </form>
+          )}
         </Modal>
       ) : null}
     </>

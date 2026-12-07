@@ -2049,7 +2049,7 @@ body:has(.dash) {
   background: var(--surface-2);
   padding: 22px;
   min-width: 0;
-  overflow-x: auto;
+  overflow: hidden;
 }
 
 .panel__head {
@@ -2123,6 +2123,126 @@ table.data td {
   border-bottom: 1px solid var(--line-soft);
   color: var(--text-soft);
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Action cells: keep buttons on one line so rows stay aligned */
+table.data th.cell-actions,
+table.data td.cell-actions {
+  white-space: nowrap;
+}
+
+table.data td.cell-actions .toolbar {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+table.data td.cell-actions .btn--sm {
+  padding: 8px 12px;
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* Billing ledger: the document label stays on one line so the PDF / Email
+   buttons in the next cell sit side by side instead of stacking. */
+table.data th.cell-document,
+table.data td.cell-document {
+  white-space: nowrap;
+  min-width: 185px;
+  font-size: 0.75rem;
+}
+
+/* Reservation book: compact table that fits its panel instead of scrolling sideways. */
+.panel--bookings table.data {
+  font-size: 0.8rem;
+}
+
+.panel--bookings table.data th,
+.panel--bookings table.data td {
+  padding: 10px 6px;
+}
+
+.panel--bookings table.data td {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.panel--bookings table.data td.cell-code,
+.panel--bookings table.data td.cell-stay,
+.panel--bookings table.data td.cell-payment,
+.panel--bookings table.data td.cell-actions {
+  white-space: nowrap;
+}
+
+/* Reservation book columns: keep each value on its intended line and align
+   the numeric/action columns so rows read as one clean grid. */
+.panel--bookings table.data th,
+.panel--bookings table.data td {
+  vertical-align: middle;
+}
+
+.panel--bookings table.data th.cell-guest,
+.panel--bookings table.data td.cell-guest {
+  max-width: 135px;
+}
+
+/* Keep long special requests to two tidy lines inside the reservation row. */
+.panel--bookings table.data td.cell-guest small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.panel--bookings table.data td.cell-code {
+  font-size: 0.68rem;
+  letter-spacing: 0;
+}
+
+.panel--bookings table.data td.cell-stay {
+  font-size: 0.72rem;
+}
+
+.panel--bookings table.data th.cell-room,
+.panel--bookings table.data td.cell-room,
+.panel--bookings table.data th.cell-status,
+.panel--bookings table.data td.cell-status {
+  white-space: nowrap;
+}
+
+.panel--bookings table.data th.cell-total,
+.panel--bookings table.data td.cell-total {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.panel--bookings table.data th.cell-actions,
+.panel--bookings table.data td.cell-actions {
+  text-align: right;
+}
+
+.panel--bookings table.data .pill {
+  padding: 4px 10px;
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+}
+
+.panel--bookings table.data .select {
+  min-width: 84px;
+  padding: 7px 24px 7px 8px;
+  font-size: 0.72rem;
+}
+
+.panel--bookings table.data td.cell-actions .toolbar {
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.panel--bookings table.data td.cell-actions .btn--sm {
+  padding: 7px 9px;
+  font-size: 0.66rem;
 }
 
 table.data tbody tr:hover td {
@@ -2139,6 +2259,86 @@ table.data tr:last-child td {
 }
 
 .cell-muted {
+  color: var(--muted);
+}
+
+/* ---------- maintenance request cards ---------- */
+.maint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.maint-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 8px);
+  background: var(--surface);
+}
+
+.maint-card--done {
+  opacity: 0.7;
+}
+
+.maint-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.maint-card__room {
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.maint-card__title {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.maint-card__desc {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.maint-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.maint-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.maint-card__done {
+  font-size: 0.78rem;
+}
+
+.maint-empty {
+  margin: 18px 0 0;
+  font-size: 0.9rem;
   color: var(--muted);
 }
 
@@ -2908,4 +3108,14 @@ table.data tr:last-child td {
 .theme-toggle--icon:hover {
   color: var(--gold);
   border-color: var(--gold);
+}
+
+/* Billing ledger: compact columns so the PDF / Email buttons fit on one line. */
+.panel--billing table.data th,
+.panel--billing table.data td {
+  padding: 10px 8px;
+}
+
+.panel--billing table.data td.cell-document {
+  min-width: 0;
 }

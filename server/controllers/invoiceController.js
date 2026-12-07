@@ -3,7 +3,7 @@ import Booking from "../models/Booking.js";
 import Payment from "../models/Payment.js";
 import { sendInvoiceEmail } from "../utils/emailService.js";
 import { generateInvoiceForBooking } from "../utils/invoiceHelper.js";
-import PDFDocument from "pdfkit";
+import { renderInvoicePdf } from "../utils/invoicePdf.js";
 
 const BILLING_STAFF_ROLES = ["admin", "manager", "receptionist"];
 
@@ -396,95 +396,26 @@ export const printInvoice = async (req, res) => {
             });
         }
 
-        const doc = new PDFDocument({ margin: 50 });
+        // ?variant=booking → the receipt issued with the reservation (payment
+        // pending), ?variant=paid → the receipt after payment. Billing shows both.
+        const variant =
+            req.query.variant === "booking"
+                ? "booking"
+                : req.query.variant === "paid"
+                  ? "paid"
+                  : "current";
+
+        const pdf = await renderInvoicePdf(invoice, variant);
+
+        const suffix = variant === "booking" ? "-booking" : variant === "paid" ? "-paid" : "";
 
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
-            `attachment; filename="${invoice.invoiceNumber}.pdf"`
+            `attachment; filename="${invoice.invoiceNumber}${suffix}.pdf"`
         );
 
-        doc.pipe(res);
-
-        // Hotel Header
-        doc.fontSize(25)
-            .fillColor("#B08D57")
-            .text("LuxuryStay Hotel", { align: "center" });
-
-        doc.moveDown();
-
-        doc.fontSize(18)
-            .fillColor("#333333")
-            .text("INVOICE", { align: "center" });
-
-        doc.moveDown(2);
-
-        // Invoice Information
-        doc.fontSize(11).fillColor("black");
-        doc.text(`Invoice Number: ${invoice.invoiceNumber}`);
-        doc.text(`Invoice ID: ${invoice._id}`);
-        doc.text(`Invoice Date: ${new Date(invoice.createdAt).toLocaleDateString()}`);
-
-        doc.moveDown();
-
-        // Guest Information
-        doc.fontSize(14).text("Guest Information");
-        doc.fontSize(11);
-        doc.text(`Guest Name: ${invoice.guest?.fullName || "Guest"}`);
-        doc.text(`Email: ${invoice.guest?.email || "N/A"}`);
-        doc.text(`Room Number: ${invoice.room?.roomNumber || "N/A"}`);
-        doc.text(`Room Type: ${invoice.room?.roomType || "N/A"}`);
-
-        doc.moveDown(2);
-
-        // Charges
-        doc.fontSize(14).text("Charges Breakdown");
-        doc.moveDown();
-        doc.fontSize(11);
-
-        doc.text(`Room Charges: Rs. ${invoice.roomCharges}`);
-        doc.text(`Service Charges: Rs. ${invoice.serviceCharges}`);
-
-        if (Array.isArray(invoice.serviceItems) && invoice.serviceItems.length > 0) {
-            invoice.serviceItems.forEach((item) => {
-                doc.fontSize(10).text(
-                    `   - ${item.serviceName} (x${item.quantity}): Rs. ${item.totalPrice}`
-                );
-            });
-            doc.fontSize(11);
-        }
-
-        doc.text(`Additional Charges: Rs. ${invoice.additionalCharges}`);
-        doc.moveDown();
-
-        doc.text(`Subtotal: Rs. ${invoice.subtotal}`);
-        doc.text(`Tax Rate: ${invoice.taxRate}%`);
-        doc.text(`Tax Amount: Rs. ${invoice.taxAmount}`);
-        doc.moveDown();
-
-        doc.fontSize(14)
-            .fillColor("#B08D57")
-            .text(`Total Amount: Rs. ${invoice.totalAmount}`);
-        doc.moveDown();
-
-        doc.fontSize(11).fillColor("black");
-        doc.text(`Amount Paid: Rs. ${invoice.amountPaid}`);
-        doc.text(`Balance Due: Rs. ${invoice.balanceDue}`);
-        doc.text(`Payment Status: ${invoice.paymentStatus}`);
-        doc.text(`Invoice Status: ${invoice.status}`);
-
-        if (invoice.notes) {
-            doc.moveDown();
-            doc.text(`Notes: ${invoice.notes}`);
-        }
-
-        doc.moveDown(3);
-
-        doc.fontSize(12)
-            .fillColor("#B08D57")
-            .text("Thank you for choosing LuxuryStay!", { align: "center" });
-
-        doc.end();
+        return res.send(pdf);
     } catch (error) {
         if (!res.headersSent) {
             return res.status(500).json({

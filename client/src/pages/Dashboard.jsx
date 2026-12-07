@@ -5,6 +5,7 @@ import {
   api,
   formatDate,
   formatMoney,
+  getToken,
   initials,
   pickList,
   pickObject,
@@ -60,7 +61,7 @@ function Table({ columns, rows, empty = "No records yet" }) {
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key}>{column.label}</th>
+              <th key={column.key} className={column.className}>{column.label}</th>
             ))}
           </tr>
         </thead>
@@ -146,6 +147,15 @@ export default function Dashboard() {
   const [staffFormError, setStaffFormError] = useState("");
   const [settingsForm, setSettingsForm] = useState({ taxRate: 10, currency: "PKR" });
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [maintenanceRoom, setMaintenanceRoom] = useState(null);
+  const [maintenanceForm, setMaintenanceForm] = useState({
+    title: "",
+    description: "",
+    category: "Other",
+    priority: "Medium",
+  });
+  const [maintenanceError, setMaintenanceError] = useState("");
+  const [maintenanceBusy, setMaintenanceBusy] = useState(false);
   const [busyId, setBusyId] = useState("");
 
   const load = useCallback(
@@ -245,6 +255,34 @@ export default function Dashboard() {
       await load(true);
     } catch (err) {
       notify(err.message, "bad");
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  // Fetch the invoice PDF with the auth header, then save it via a blob URL
+  // (a plain <a href> cannot send the bearer token).
+  const downloadInvoice = async (row) => {
+    const docKey = row.docKey || row._id;
+    const variant = row.printVariant || "";
+    setBusyId(`pdf-${docKey}`);
+    try {
+      const res = await fetch(`/api/invoices/${row._id}/print${variant ? `?variant=${variant}` : ""}`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Invoice PDF generate nahi ho saka.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${row.invoiceNumber || "invoice"}${variant ? `-${variant}` : ""}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      notify(err.message || "Invoice PDF download failed.", "bad");
     } finally {
       setBusyId("");
     }
@@ -680,32 +718,6 @@ export default function Dashboard() {
         );
       }
 
-      // Payment status update for staff
-      if (canFrontDesk) {
-        actions.push(
-          <select
-            key="payment-status"
-            className="select"
-            style={{ padding: "6px 34px 6px 12px", fontSize: "0.82rem", minWidth: "100px" }}
-            value={booking.paymentStatus}
-            disabled={busyId === `payment-${booking._id}`}
-            onChange={(event) =>
-              act(
-                `payment-${booking._id}`,
-                `/bookings/${booking._id}/payment`,
-                { method: "PATCH", body: { paymentStatus: event.target.value } },
-                `Payment marked as ${event.target.value}`,
-              )
-            }
-          >
-            <option value="Pending">Pending</option>
-            <option value="Paid">Paid</option>
-            <option value="Failed">Failed</option>
-            <option value="Refunded">Refunded</option>
-          </select>,
-        );
-      }
-
       return {
         key: booking._id,
         data: { ...booking, actions },
@@ -713,19 +725,65 @@ export default function Dashboard() {
     });
 
     const columns = [
-      { key: "code", label: "Code", render: (row) => <span className="cell-strong">{row.confirmationCode || "—"}</span> },
-      { key: "guest", label: "Guest", render: (row) => (isStaff ? guestName(row) : "You") },
-      { key: "room", label: "Room", render: (row) => roomLabel(row) },
-      { key: "dates", label: "Stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
-      { key: "status", label: "Status", render: (row) => <StatusPill value={row.bookingStatus} /> },
-      { key: "payment", label: "Payment", render: (row) => <StatusPill value={row.paymentStatus} /> },
-      { key: "total", label: "Total", render: (row) => formatMoney(row.totalPrice) },
+      { key: "code", label: "Code", className: "cell-code", render: (row) => <span className="cell-strong">{row.confirmationCode || "—"}</span> },
+      {
+        key: "guest",
+        label: "Guest",
+        className: "cell-guest",
+        render: (row) => (
+          <div style={{ display: "grid", gap: 2, maxWidth: 135 }}>
+            <span>{isStaff ? guestName(row) : "You"}</span>
+            {row.specialRequests ? (
+              <small
+                className="cell-muted"
+                style={{ fontSize: "0.72rem", lineHeight: 1.4, whiteSpace: "normal" }}
+                title={row.specialRequests}
+              >
+                <strong style={{ fontWeight: 600 }}>Request:</strong> {row.specialRequests}
+              </small>
+            ) : null}
+          </div>
+        ),
+      },
+      { key: "room", label: "Room", className: "cell-room", render: (row) => roomLabel(row) },
+      { key: "dates", label: "Stay", className: "cell-stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
+      { key: "status", label: "Status", className: "cell-status", render: (row) => <StatusPill value={row.bookingStatus} /> },
+      {
+        key: "payment",
+        label: "Payment",
+        className: "cell-payment",
+        render: (row) =>
+          canFrontDesk ? (
+            <select
+              className="select"
+              aria-label={`Payment status for ${row.confirmationCode || row._id}`}
+              value={row.paymentStatus}
+              disabled={busyId === `payment-${row._id}`}
+              onChange={(event) =>
+                act(
+                  `payment-${row._id}`,
+                  `/bookings/${row._id}/payment`,
+                  { method: "PATCH", body: { paymentStatus: event.target.value } },
+                  `Payment marked as ${event.target.value}`,
+                )
+              }
+            >
+              <option value="Pending">Pending</option>
+              <option value="Paid">Paid</option>
+              <option value="Failed">Failed</option>
+              <option value="Refunded">Refunded</option>
+            </select>
+          ) : (
+            <StatusPill value={row.paymentStatus} />
+          ),
+      },
+      { key: "total", label: "Total", className: "cell-total", render: (row) => formatMoney(row.totalPrice) },
     ];
 
-    if (canFrontDesk || role === "guest") columns.push({ key: "actions", label: "Actions", render: (row) => <div className="toolbar">{row.actions}</div> });
+    if (canFrontDesk || role === "guest") columns.push({ key: "actions", label: "Actions", className: "cell-actions", render: (row) => <div className="toolbar">{row.actions}</div> });
 
     return (
-      <div className="panel">
+      <div className="panel panel--bookings">
         <div className="panel__head">
           <div>
             <h3>{role === "guest" ? "My reservations" : "Reservation book"}</h3>
@@ -770,14 +828,22 @@ export default function Dashboard() {
                 value={row.status}
                 disabled={busyId === `room-${row._id}`}
                 aria-label={`Update status for room ${row.roomNumber}`}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const nextStatus = event.target.value;
+                  if (nextStatus === "Maintenance") {
+                    // Ask what needs fixing before the room is flagged.
+                    setMaintenanceRoom(row);
+                    setMaintenanceForm({ title: "", description: "", category: "Other", priority: "Medium" });
+                    setMaintenanceError("");
+                    return;
+                  }
                   act(
                     `room-${row._id}`,
                     `/rooms/${row._id}/status`,
-                    { method: "PATCH", body: { status: event.target.value } },
-                    `Room ${row.roomNumber} → ${event.target.value}`,
-                  )
-                }
+                    { method: "PATCH", body: { status: nextStatus } },
+                    `Room ${row.roomNumber} → ${nextStatus}`,
+                  );
+                }}
               >
                 {["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"].map((status) => (
                   <option key={status} value={status}>{status}</option>
@@ -834,6 +900,15 @@ export default function Dashboard() {
     </div>
   );
 
+  // Older tickets were auto-titled "Room 108 needs maintenance"; show the
+  // requested maintenance name (or at least its category) instead.
+  const maintenanceHeading = (row) => {
+    const title = (row.title || "").trim();
+    if (title && !/^Room\s+\S+\s+needs maintenance$/i.test(title)) return title;
+    const category = (row.category || "").trim();
+    return `${category || "Other"} maintenance required`;
+  };
+
   const renderMaintenance = () => (
     <div className="panel">
       <div className="panel__head">
@@ -843,41 +918,49 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <Table
-        columns={[
-          { key: "title", label: "Issue", render: (row) => <span className="cell-strong">{row.title || row.category || "—"}</span> },
-          { key: "room", label: "Room", render: (row) => row.room?.roomNumber || "—" },
-          { key: "priority", label: "Priority", render: (row) => <StatusPill value={row.priority || "Medium"} /> },
-          { key: "status", label: "Status", render: (row) => <StatusPill value={row.status} /> },
-          { key: "reported", label: "Reported", render: (row) => formatDate(row.createdAt) },
-          {
-            key: "action",
-            label: "",
-            render: (row) =>
-              row.status === "Resolved" ? (
-                <span className="cell-muted">Resolved</span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn--sm"
-                  disabled={busyId === `mt-${row._id}`}
-                  onClick={() =>
-                    act(
-                      `mt-${row._id}`,
-                      `/maintenance/${row._id}/status`,
-                      { method: "PUT", body: { status: "Resolved", resolutionNotes: "Resolved from the staff dashboard." } },
-                      "Maintenance request resolve ho gayi.",
-                    )
-                  }
-                >
-                  Resolve
-                </button>
-              ),
-          },
-        ]}
-        rows={maintenance.map((item) => ({ key: item._id, data: item }))}
-        empty="Koi maintenance request nahi"
-      />
+      {maintenance.length === 0 ? (
+        <p className="maint-empty">Koi maintenance request nahi</p>
+      ) : (
+        <div className="maint-grid">
+          {maintenance.map((row) => (
+            <article key={row._id} className={`maint-card${row.status === "Resolved" ? " maint-card--done" : ""}`}>
+              <div className="maint-card__top">
+                <span className="maint-card__room">Room {row.room?.roomNumber || "—"}</span>
+                <StatusPill value={row.priority || "Medium"} />
+              </div>
+              <h4 className="maint-card__title">{maintenanceHeading(row)}</h4>
+              {row.description ? <p className="maint-card__desc">{row.description}</p> : null}
+              <div className="maint-card__meta">
+                <span>{row.category || "Other"}</span>
+                <span>·</span>
+                <span>Reported {formatDate(row.createdAt)}</span>
+              </div>
+              <div className="maint-card__foot">
+                <StatusPill value={row.status} />
+                {row.status === "Resolved" ? (
+                  <span className="cell-muted maint-card__done">Resolved</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    disabled={busyId === `mt-${row._id}`}
+                    onClick={() =>
+                      act(
+                        `mt-${row._id}`,
+                        `/maintenance/${row._id}/status`,
+                        { method: "PATCH", body: { status: "Resolved", resolutionNotes: "Resolved from the staff dashboard." } },
+                        "Maintenance resolved — room is now Available.",
+                      )
+                    }
+                  >
+                    Resolve
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -979,44 +1062,108 @@ export default function Dashboard() {
     </div>
   );
 
+  // Every reservation has a Booking PDF (payment pending) from the moment it is
+  // created; once the payment is marked Paid, the Payment PDF is added too.
+  const invoiceDocuments = invoices.flatMap((invoice) => {
+    const bookingDoc = {
+      ...invoice,
+      docKey: `${invoice._id}-booking`,
+      printVariant: "booking",
+      documentLabel: "Booking PDF (unpaid)",
+      documentTone: "#f59e0b",
+      documentStatus: "Unpaid",
+      documentBalance: invoice.totalAmount,
+    };
+    if (invoice.paymentStatus === "Paid") {
+      return [
+        bookingDoc,
+        {
+          ...invoice,
+          docKey: `${invoice._id}-paid`,
+          printVariant: "paid",
+          documentLabel: "Payment PDF (paid)",
+          documentTone: "#22c55e",
+          documentStatus: "Paid",
+          documentBalance: invoice.balanceDue,
+        },
+      ];
+    }
+    return [bookingDoc];
+  });
+
   const renderInvoices = () => (
-    <div className="panel">
+    <div className="panel panel--billing">
       <div className="panel__head">
         <div>
           <h3>{role === "guest" ? "My invoices" : "Billing ledger"}</h3>
-          <small>{invoices.length} invoices</small>
+          <small>
+            {invoices.length} invoices · {invoiceDocuments.length} PDFs
+          </small>
         </div>
+      </div>
+
+      <div
+        style={{
+          padding: "12px 18px",
+          borderBottom: "1px solid var(--line)",
+          background: "rgba(201,162,39,0.08)",
+          fontSize: "0.82rem",
+          color: "var(--text-soft)",
+          lineHeight: 1.5,
+        }}
+      >
+        Every reservation has a <strong>Booking PDF (payment pending)</strong> from the moment it is
+        made. Once the payment is marked paid, the <strong>Payment PDF (paid)</strong> is added
+        alongside it — both stay in Billing.
       </div>
 
       <Table
         columns={[
+          {
+            key: "document",
+            label: "PDF",
+            className: "cell-document",
+            render: (row) => (
+              <span
+                style={{
+                  color: row.documentTone,
+                  fontWeight: 600,
+                  fontSize: "0.78rem",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {row.documentLabel}
+              </span>
+            ),
+          },
           { key: "number", label: "Invoice", render: (row) => <span className="cell-strong">{row.invoiceNumber || row._id?.slice(-6)}</span> },
           ...(isStaff
             ? [{ key: "guest", label: "Guest", render: (row) => row.guest?.fullName || row.booking?.guest?.fullName || "—" }]
             : []),
           { key: "total", label: "Total", render: (row) => formatMoney(row.totalAmount) },
-          { key: "balance", label: "Balance", render: (row) => formatMoney(row.balanceDue) },
-          { key: "status", label: "Payment", render: (row) => <StatusPill value={row.paymentStatus} /> },
+          { key: "balance", label: "Balance", render: (row) => formatMoney(row.documentBalance) },
+          { key: "status", label: "Payment", render: (row) => <StatusPill value={row.documentStatus} /> },
           {
             key: "actions",
             label: "",
+            className: "cell-actions",
             render: (row) => (
               <div className="toolbar">
-                <a
+                <button
+                  type="button"
                   className="btn btn--ghost btn--sm"
-                  href={`/api/invoices/${row._id}/print`}
-                  target="_blank"
-                  rel="noreferrer"
+                  disabled={busyId === `pdf-${row.docKey}`}
+                  onClick={() => downloadInvoice(row)}
                 >
-                  PDF
-                </a>
+                  {busyId === `pdf-${row.docKey}` ? "PDF…" : "PDF"}
+                </button>
                 {canFrontDesk ? (
                   <button
                     type="button"
                     className="btn btn--sm"
-                    disabled={busyId === `mail-${row._id}`}
+                    disabled={busyId === `mail-${row.docKey}`}
                     onClick={() =>
-                      act(`mail-${row._id}`, `/invoices/${row._id}/email`, { method: "POST" }, "Invoice guest ko email kar diya.")
+                      act(`mail-${row.docKey}`, `/invoices/${row._id}/email`, { method: "POST" }, "Invoice guest ko email kar diya.")
                     }
                   >
                     Email
@@ -1026,7 +1173,7 @@ export default function Dashboard() {
             ),
           },
         ]}
-        rows={invoices.map((invoice) => ({ key: invoice._id, data: invoice }))}
+        rows={invoiceDocuments.map((doc) => ({ key: doc.docKey, data: doc }))}
         empty="Koi invoice nahi"
       />
     </div>
@@ -1358,62 +1505,146 @@ export default function Dashboard() {
     </div>
   );
 
-  const renderGym = () => (
-    <div className="panel">
-      <div className="panel__head">
-        <div>
-          <h3>Gym</h3>
-          <small>Fitness area management</small>
+  const renderGym = () => {
+    const rows = bookings
+      .filter((b) => (b.addons || []).some((a) => a.name === "Gym"))
+      .map((b) => ({ key: b._id, data: b }));
+    return (
+      <div className="panel">
+        <div className="panel__head">
+          <div>
+            <h3>Gym</h3>
+            <small>{rows.length} booking{rows.length === 1 ? "" : "s"} with Gym add-on</small>
+          </div>
         </div>
+        <Table
+          columns={[
+            {
+        key: "guest",
+        label: "Guest",
+        render: (row) => (
+          <div style={{ display: "grid", gap: 2, maxWidth: 190 }}>
+            <span>{isStaff ? guestName(row) : "You"}</span>
+            {row.specialRequests ? (
+              <small
+                className="cell-muted"
+                style={{ fontSize: "0.72rem", lineHeight: 1.4, whiteSpace: "normal" }}
+                title={row.specialRequests}
+              >
+                <strong style={{ fontWeight: 600 }}>Request:</strong> {row.specialRequests}
+              </small>
+            ) : null}
+          </div>
+        ),
+      },
+            { key: "room", label: "Room", render: (row) => roomLabel(row) },
+            { key: "stay", label: "Stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
+            { key: "addon", label: "Gym add-on", render: (row) => {
+              const a = (row.addons || []).find((x) => x.name === "Gym");
+              return a ? `${formatMoney(a.price)} / night` : "—";
+            } },
+            { key: "status", label: "Status", render: (row) => <StatusPill value={row.bookingStatus} /> },
+          ]}
+          rows={rows}
+          empty="Koi booking Gym add-on ke saath nahi"
+        />
       </div>
-      <p className="form-note">
-        Gym access is offered as an add-on during reservation and shows up on the invoice. Room
-        inventory and capacity are managed from the Rooms tab.
-      </p>
-      <div className="toolbar" style={{ marginTop: 14 }}>
-        <span className="pill">Add-on: Gym</span>
-        <span className="pill">Price: per night</span>
-      </div>
-    </div>
-  );
+    );
+  };
 
-  const renderSpa = () => (
-    <div className="panel">
-      <div className="panel__head">
-        <div>
-          <h3>Spa</h3>
-          <small>Spa &amp; wellness area</small>
+  const renderSpa = () => {
+    const rows = bookings
+      .filter((b) => (b.addons || []).some((a) => a.name === "Spa"))
+      .map((b) => ({ key: b._id, data: b }));
+    return (
+      <div className="panel">
+        <div className="panel__head">
+          <div>
+            <h3>Spa</h3>
+            <small>{rows.length} booking{rows.length === 1 ? "" : "s"} with Spa add-on</small>
+          </div>
         </div>
+        <Table
+          columns={[
+            {
+        key: "guest",
+        label: "Guest",
+        render: (row) => (
+          <div style={{ display: "grid", gap: 2, maxWidth: 190 }}>
+            <span>{isStaff ? guestName(row) : "You"}</span>
+            {row.specialRequests ? (
+              <small
+                className="cell-muted"
+                style={{ fontSize: "0.72rem", lineHeight: 1.4, whiteSpace: "normal" }}
+                title={row.specialRequests}
+              >
+                <strong style={{ fontWeight: 600 }}>Request:</strong> {row.specialRequests}
+              </small>
+            ) : null}
+          </div>
+        ),
+      },
+            { key: "room", label: "Room", render: (row) => roomLabel(row) },
+            { key: "stay", label: "Stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
+            { key: "addon", label: "Spa add-on", render: (row) => {
+              const a = (row.addons || []).find((x) => x.name === "Spa");
+              return a ? `${formatMoney(a.price)} / night` : "—";
+            } },
+            { key: "status", label: "Status", render: (row) => <StatusPill value={row.bookingStatus} /> },
+          ]}
+          rows={rows}
+          empty="Koi booking Spa add-on ke saath nahi"
+        />
       </div>
-      <p className="form-note">
-        Spa access is offered as an add-on during reservation and shows up on the invoice. Room
-        inventory and capacity are managed from the Rooms tab.
-      </p>
-      <div className="toolbar" style={{ marginTop: 14 }}>
-        <span className="pill">Add-on: Spa</span>
-        <span className="pill">Price: per night</span>
-      </div>
-    </div>
-  );
+    );
+  };
 
-  const renderKids = () => (
-    <div className="panel">
-      <div className="panel__head">
-        <div>
-          <h3>Kids area</h3>
-          <small>Children's play area</small>
+  const renderKids = () => {
+    const rows = bookings
+      .filter((b) => (b.addons || []).some((a) => a.name === "Kids area"))
+      .map((b) => ({ key: b._id, data: b }));
+    return (
+      <div className="panel">
+        <div className="panel__head">
+          <div>
+            <h3>Kids area</h3>
+            <small>{rows.length} booking{rows.length === 1 ? "" : "s"} with Kids area add-on</small>
+          </div>
         </div>
+        <Table
+          columns={[
+            {
+        key: "guest",
+        label: "Guest",
+        render: (row) => (
+          <div style={{ display: "grid", gap: 2, maxWidth: 190 }}>
+            <span>{isStaff ? guestName(row) : "You"}</span>
+            {row.specialRequests ? (
+              <small
+                className="cell-muted"
+                style={{ fontSize: "0.72rem", lineHeight: 1.4, whiteSpace: "normal" }}
+                title={row.specialRequests}
+              >
+                <strong style={{ fontWeight: 600 }}>Request:</strong> {row.specialRequests}
+              </small>
+            ) : null}
+          </div>
+        ),
+      },
+            { key: "room", label: "Room", render: (row) => roomLabel(row) },
+            { key: "stay", label: "Stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
+            { key: "addon", label: "Kids area add-on", render: (row) => {
+              const a = (row.addons || []).find((x) => x.name === "Kids area");
+              return a ? `${formatMoney(a.price)} / night` : "—";
+            } },
+            { key: "status", label: "Status", render: (row) => <StatusPill value={row.bookingStatus} /> },
+          ]}
+          rows={rows}
+          empty="Koi booking Kids area add-on ke saath nahi"
+        />
       </div>
-      <p className="form-note">
-        Kids area access is offered as an add-on during reservation and shows up on the invoice. Room
-        inventory and capacity are managed from the Rooms tab.
-      </p>
-      <div className="toolbar" style={{ marginTop: 14 }}>
-        <span className="pill">Add-on: Kids area</span>
-        <span className="pill">Price: per night</span>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const views = {
     overview: renderOverview,
@@ -1526,6 +1757,110 @@ export default function Dashboard() {
 
         {loading ? <Loader label="Loading dashboard" /> : renderView()}
       </main>
+
+      {maintenanceRoom ? (
+        <Modal
+          title={`Maintenance · Room ${maintenanceRoom.roomNumber}`}
+          subtitle="Describe what needs maintenance — a ticket will be added to the Maintenance board"
+          onClose={() => setMaintenanceRoom(null)}
+        >
+          <form
+            className="auth__form"
+            style={{ width: "100%", marginTop: 0 }}
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setMaintenanceError("");
+              setMaintenanceBusy(true);
+              try {
+                await api(`/rooms/${maintenanceRoom._id}/status`, {
+                  method: "PATCH",
+                  body: {
+                    status: "Maintenance",
+                    title: maintenanceForm.title.trim(),
+                    description: maintenanceForm.description.trim(),
+                    category: maintenanceForm.category,
+                    priority: maintenanceForm.priority,
+                  },
+                });
+                const roomNumber = maintenanceRoom.roomNumber;
+                setMaintenanceRoom(null);
+                setMaintenanceForm({ title: "", description: "", category: "Other", priority: "Medium" });
+                notify(`Room ${roomNumber} is now under maintenance — ticket created.`);
+                await load(true);
+              } catch (err) {
+                setMaintenanceError(err.message);
+              } finally {
+                setMaintenanceBusy(false);
+              }
+            }}
+          >
+            {maintenanceError ? <div className="form-error">{maintenanceError}</div> : null}
+
+            <div className="field">
+              <label htmlFor="maintenanceTitle">What needs maintenance?</label>
+              <input
+                id="maintenanceTitle"
+                className="input"
+                value={maintenanceForm.title}
+                onChange={(event) => setMaintenanceForm({ ...maintenanceForm, title: event.target.value })}
+                placeholder="e.g. AC not cooling / bathroom tap leaking"
+                required
+              />
+            </div>
+
+            <div className="field--row">
+              <div className="field">
+                <label htmlFor="maintenanceCategory">Category</label>
+                <select
+                  id="maintenanceCategory"
+                  className="select"
+                  value={maintenanceForm.category}
+                  onChange={(event) => setMaintenanceForm({ ...maintenanceForm, category: event.target.value })}
+                >
+                  {["Electrical", "Plumbing", "Furniture", "Air Conditioning", "Cleaning", "Internet", "Appliance", "Structural", "Other"].map((item) => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="maintenancePriority">Priority</label>
+                <select
+                  id="maintenancePriority"
+                  className="select"
+                  value={maintenanceForm.priority}
+                  onChange={(event) => setMaintenanceForm({ ...maintenanceForm, priority: event.target.value })}
+                >
+                  {["Low", "Medium", "High", "Urgent"].map((item) => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="maintenanceDescription">Details</label>
+              <textarea
+                id="maintenanceDescription"
+                className="textarea"
+                rows="3"
+                value={maintenanceForm.description}
+                onChange={(event) => setMaintenanceForm({ ...maintenanceForm, description: event.target.value })}
+                placeholder="Describe the issue in detail — what is broken and where…"
+                required
+              />
+            </div>
+
+            <div className="toolbar">
+              <button type="submit" className="btn" disabled={maintenanceBusy}>
+                {maintenanceBusy ? "Saving…" : "Create maintenance request"}
+              </button>
+              <button type="button" className="btn btn--ghost" onClick={() => setMaintenanceRoom(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
 
       {roomModal ? (
         <Modal

@@ -4,9 +4,55 @@ import Room from "../models/Room.js";
 import User from "../models/User.js";
 import RoomKey from "../models/RoomKey.js";
 import Housekeeping from "../models/Housekeeping.js";
+import Payment from "../models/Payment.js";
+import Invoice from "../models/Invoice.js";
 import { notifyRoles, notifyUser } from "../utils/notificationHelper.js";
 import { generateInvoiceForBooking } from "../utils/invoiceHelper.js";
-import { sendBookingConfirmationEmail } from "../utils/emailService.js";
+
+// Paid reservations that have checked in must appear in the billing ledger,
+// so make sure an invoice exists (and is marked paid) for them.
+async function ensureInvoiceForPaidStay(booking, userId) {
+    if (!booking || booking.paymentStatus !== "Paid" || booking.bookingStatus !== "Checked-In") {
+        return null;
+    }
+    try {
+        const { invoice } = await generateInvoiceForBooking({
+            booking,
+            notes: `Auto-generated at check-in for Booking #${booking._id}`,
+            createdBy: userId,
+        });
+
+        if (invoice && invoice.paymentStatus !== "Paid") {
+            invoice.amountPaid = invoice.totalAmount;
+            invoice.balanceDue = 0;
+            invoice.paymentStatus = "Paid";
+            if (invoice.status === "Draft") invoice.status = "Issued";
+            await invoice.save();
+        }
+
+        return invoice;
+    } catch {
+        return null;
+    }
+}
+
+// Email the guest the exact PDF that staff see in the billing ledger.
+async function emailInvoicePdf(invoice) {
+    if (!invoice) return null;
+    try {
+        const populated = await Invoice.findById(invoice._id)
+            .populate("guest", "fullName email")
+            .populate("room", "roomNumber roomType")
+            .populate("booking");
+        if (!populated?.guest?.email) return null;
+        const pdf = await renderInvoicePdf(populated);
+        return await sendInvoicePdfEmail(populated, pdf);
+    } catch {
+        return null;
+    }
+}
+import { renderInvoicePdf } from "../utils/invoicePdf.js";
+import { sendBookingConfirmationEmail, sendInvoicePdfEmail } from "../utils/emailService.js";
 
 const STAFF_ROLES = ["admin", "manager", "receptionist"];
 
@@ -186,11 +232,29 @@ export const createBooking = async (req, res) => {
             }),
         ]);
 
+        // The booking receipt exists from the moment the reservation is made:
+        // the guest can download it, it lands in Billing for staff, and a copy
+        // is emailed. No online payment is needed — the stay is paid in cash
+        // at the hotel.
+        let bookingInvoice = null;
+        try {
+            const { invoice } = await generateInvoiceForBooking({
+                booking,
+                notes: "Booking receipt — payment due in cash at the hotel.",
+                createdBy: req.user.id,
+            });
+            bookingInvoice = invoice;
+            await emailInvoicePdf(invoice);
+        } catch {
+            /* the reservation must not fail because the receipt could not be prepared */
+        }
+
         res.status(201).json({
             success: true,
             message: "Booking created successfully!",
             confirmationCode: booking.confirmationCode,
             booking,
+            ...(bookingInvoice && { invoice: bookingInvoice }),
         });
     } catch (error) {
         res.status(400).json({
@@ -324,6 +388,32 @@ export const confirmBooking = async (req, res) => {
             createdBy: req.user.id,
         });
 
+        // Once the stay is approved the guest gets the booking PDF by email —
+        // the same document staff see in Billing. Payment is collected in cash
+        // at the hotel, so no online payment is required to receive the PDF.
+        try {
+            const { invoice } = await generateInvoiceForBooking({
+                booking,
+                notes:
+                    booking.paymentStatus === "Paid"
+                        ? "Payment receipt issued after approval."
+                        : "Booking receipt — payment due in cash at the hotel.",
+                createdBy: req.user.id,
+            });
+
+            if (invoice && booking.paymentStatus === "Paid" && invoice.paymentStatus !== "Paid") {
+                invoice.amountPaid = invoice.totalAmount;
+                invoice.balanceDue = 0;
+                invoice.paymentStatus = "Paid";
+                if (invoice.status === "Draft") invoice.status = "Issued";
+                await invoice.save();
+            }
+
+            await emailInvoicePdf(invoice);
+        } catch {
+            /* approval must not fail because the email could not be sent */
+        }
+
         res.status(200).json({
             success: true,
             message: "Booking confirmed successfully!",
@@ -364,6 +454,10 @@ export const updatePaymentStatus = async (req, res) => {
         booking.paymentStatus = paymentStatus;
         await booking.save();
 
+        // Marking a checked-in booking as paid creates/updates its invoice in billing.
+
+        const paymentInvoice = await ensureInvoiceForPaidStay(booking, req.user.id);
+
         // If payment is marked as Paid, send notification to guest's email
         if (paymentStatus === "Paid" && previousStatus !== "Paid") {
             await notifyUser({
@@ -378,6 +472,9 @@ export const updatePaymentStatus = async (req, res) => {
 
             const { sendBookingConfirmationEmail } = await import("../utils/emailService.js");
             await sendBookingConfirmationEmail({ guest: booking.guest, booking, room: await Room.findById(booking.room) }).catch(() => {});
+
+            // After the payment is recorded the guest gets the paid PDF by email.
+            await emailInvoicePdf(paymentInvoice);
         }
 
         res.status(200).json({
@@ -545,6 +642,21 @@ export const cancelBooking = async (req, res) => {
         booking.bookingStatus = "Cancelled";
         await booking.save();
 
+        // A cancelled reservation must not leave a live invoice in Billing.
+        try {
+            const openInvoice = await Invoice.findOne({
+                booking: booking._id,
+                status: { $ne: "Cancelled" },
+                amountPaid: 0,
+            });
+            if (openInvoice) {
+                openInvoice.status = "Cancelled";
+                await openInvoice.save();
+            }
+        } catch {
+            /* cancellation must not fail because the invoice could not be closed */
+        }
+
         const room = await Room.findById(booking.room);
         if (room && room.status === "Reserved") {
             const otherActive = await Booking.findOne({
@@ -684,6 +796,25 @@ export const checkInGuest = async (req, res) => {
         booking.bookingStatus = "Checked-In";
         booking.checkedInAt = new Date();
         await booking.save();
+
+        // The billing ledger must hold this stay, and the guest gets the PDF at
+        // check-in — paid receipt when settled, cash-due receipt otherwise.
+
+        const checkInInvoice = await ensureInvoiceForPaidStay(booking, req.user.id);
+        if (checkInInvoice) {
+            await emailInvoicePdf(checkInInvoice);
+        } else {
+            try {
+                const { invoice } = await generateInvoiceForBooking({
+                    booking,
+                    notes: "Booking receipt issued at check-in — payment due in cash.",
+                    createdBy: req.user.id,
+                });
+                await emailInvoicePdf(invoice);
+            } catch {
+                /* check-in must not fail because the PDF could not be emailed */
+            }
+        }
 
         room.status = "Occupied";
         await room.save();

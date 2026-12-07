@@ -6,6 +6,8 @@ import {
     getInvoicesByGuest,
     getAllInvoices,
     updateInvoicePayment,
+    printInvoice,
+    emailInvoice,
 } from "../controllers/invoiceController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
@@ -15,6 +17,20 @@ const router = express.Router();
 
 // Create invoice for a booking (Admin, Manager)
 // router.post("/", authMiddleware, adminMiddleware, createInvoice);
+
+// Download an invoice as a PDF (Guest can download own, staff any)
+router.get(
+    "/:id/print",
+    authMiddleware,
+    printInvoice
+);
+
+// Email an invoice to the guest (Admin / Manager / Receptionist)
+router.post(
+    "/:id/email",
+    authMiddleware,
+    emailInvoice
+);
 
  // Get single invoice (Guest can view own, Admin/Manager can view any)
 router.get(
@@ -30,11 +46,11 @@ router.get(
     getInvoicesByGuest
 );
 
-// Get all invoices (Admin only)
+// Get all invoices (staff see the whole ledger, guests only their own rows —
+// the controller scopes the query by role)
 router.get(
     "/",
     authMiddleware,
-    adminMiddleware,
     getAllInvoices
 );
 

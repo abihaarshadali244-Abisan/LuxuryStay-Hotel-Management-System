@@ -2,7 +2,7 @@ import express from "express";
 
 import {
     getSettings,
-    updateHotelSettings,
+    updateSettings,
     createSettingBackup,
     listBackups,
     triggerBackup,
@@ -26,7 +26,7 @@ router.patch(
     "/",
     authMiddleware,
     adminMiddleware,
-    updateHotelSettings
+    updateSettings
 );
 
 // Create setting backup (Admin only)
