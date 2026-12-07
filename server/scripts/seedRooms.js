@@ -10,19 +10,25 @@ dotenv.config({ override: true });
 const AMENITIES = {
   Standard: ["Wi-Fi", "Air conditioning", "Mini bar", "City view", "Safe", "Turndown"],
   Deluxe: ["Wi-Fi", "Air conditioning", "Mini bar", "City view", "Safe", "Turndown", "Balcony", "Bathtub"],
-  Luxury: ["Wi-Fi", "Air conditioning", "Mini bar", "Panoramic view", "Safe", "Turndown", "Balcony", "Jacuzzi", "Butler service", "Lounge access"],
+  Luxury: ["Wi-Fi", "Air conditioning", "Mini bar", "Panoramic view", "Safe", "Turndown", "Balcony", "Jacuzzi", "Butler service", "Lounge access", "Two bedrooms", "Private lounge", "Mini kitchen"],
 };
 
-const IMAGE_BY_TYPE = {
-  Standard: "/images/deluxe.jpg",
-  Deluxe: "/images/deluxe.jpg",
-  Luxury: "/images/suite.jpg",
+const GALLERY_BY_TYPE = {
+  Standard: ["/images/standard-room.jpg", "/images/marble-bath.jpg"],
+  Deluxe: ["/images/deluxe-room.jpg", "/images/marble-bath.jpg"],
+  Luxury: [
+    "/images/luxury-bedroom.jpg",
+    "/images/suite.jpg",
+    "/images/luxury-living.jpg",
+    "/images/luxury-kitchen.jpg",
+    "/images/marble-bath.jpg",
+  ],
 };
 
 const DESCRIPTIONS = {
   Standard: "Comfortable standard room with marble bath, blackout drapes and a bed dressed in linen.",
   Deluxe: "Spacious deluxe room with balcony, bathtub and skyline views.",
-  Luxury: "Luxury suite with panoramic views, jacuzzi and butler service.",
+  Luxury: "Luxury residence with two bedrooms, a private lounge and a mini kitchen (espresso machine and wine fridge), plus panoramic views, jacuzzi and butler service.",
 };
 
 const PRICES = {
@@ -57,7 +63,7 @@ const seedRooms = async () => {
           floor,
           description: DESCRIPTIONS[type],
           amenities: AMENITIES[type],
-          images: [IMAGE_BY_TYPE[type]],
+          images: GALLERY_BY_TYPE[type],
           status,
         });
         counter++;

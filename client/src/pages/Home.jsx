@@ -8,21 +8,12 @@ import { api, formatMoney, pickList } from "../api";
 
 const FALLBACK_SUITES = [
   {
-    _id: "fallback-suite",
-    roomType: "Suite",
-    roomNumber: "PH-01",
-    pricePerNight: 42000,
-    capacity: 3,
-    image: "/images/suite.jpg",
-    blurb: "Skyline suite with a private lounge and marble bath.",
-  },
-  {
     _id: "fallback-deluxe",
     roomType: "Deluxe",
     roomNumber: "DL-08",
     pricePerNight: 26000,
     capacity: 2,
-    image: "/images/deluxe.jpg",
+    image: "/images/deluxe-room.jpg",
     blurb: "Warm walnut, brass sconces and a bed you will not want to leave.",
   },
   {
@@ -31,17 +22,15 @@ const FALLBACK_SUITES = [
     roomNumber: "LX-03",
     pricePerNight: 58000,
     capacity: 4,
-    image: "/images/hero.jpg",
-    blurb: "Corner residence with a plunge pool and butler service.",
+    image: "/images/luxury-bedroom.jpg",
+    blurb: "Two bedrooms, a private lounge, a mini kitchen and butler service.",
   },
 ];
 
 const IMAGE_BY_TYPE = {
-  Standard: "/images/deluxe.jpg",
-  Deluxe: "/images/deluxe.jpg",
-  Suite: "/images/suite.jpg",
-  Luxury: "/images/suite.jpg",
-  Presidential: "/images/hero.jpg",
+  Standard: "/images/standard-room.jpg",
+  Deluxe: "/images/deluxe-room.jpg",
+  Luxury: "/images/luxury-bedroom.jpg",
 };
 
 const experiences = [

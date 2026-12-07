@@ -8,14 +8,78 @@ import { useAuth } from "../context/AuthContext";
 import { api, formatMoney, getToken, pickList } from "../api";
 
 const IMAGE_BY_TYPE = {
-  Standard: "/images/deluxe.jpg",
-  Deluxe: "/images/deluxe.jpg",
-  Suite: "/images/suite.jpg",
-  Luxury: "/images/suite.jpg",
-  Presidential: "/images/hero.jpg",
+  Standard: "/images/standard-room.jpg",
+  Deluxe: "/images/deluxe-room.jpg",
+  Luxury: "/images/luxury-bedroom.jpg",
 };
 
-const TYPES = ["All", "Standard", "Deluxe", "Suite", "Luxury", "Presidential"];
+const TYPES = ["All", "Standard", "Deluxe", "Luxury"];
+
+// Older seeded rooms point every type at the same stock photo. Those paths are
+// ignored so each type shows its own photography; custom uploads still win.
+const LEGACY_IMAGES = new Set(["/images/deluxe.jpg", "/images/suite.jpg", "/images/hero.jpg"]);
+
+const ROOM_PROFILES = {
+  Standard: {
+    blurb: "Queen bed, marble bath and a quiet writing desk.",
+    description:
+      "A calm, well-ordered room with a queen bed, a writing desk and a marble bathroom. Blackout drapes, a mini bar and city views make it an easy base for a short stay.",
+    gallery: [
+      { src: "/images/standard-room.jpg", label: "Bedroom" },
+      { src: "/images/marble-bath.jpg", label: "Bathroom" },
+    ],
+    highlights: ["Queen bed", "Marble bathroom", "City view", "Work desk"],
+  },
+  Deluxe: {
+    blurb: "King bed, private balcony and a deep tub over the skyline.",
+    description:
+      "More space, a king bed and a balcony over the skyline. The deluxe room adds a bathtub, a lounge chair by the window and a deeper wardrobe for longer stays.",
+    gallery: [
+      { src: "/images/deluxe-room.jpg", label: "Bedroom" },
+      { src: "/images/marble-bath.jpg", label: "Bathroom" },
+    ],
+    highlights: ["King bed", "Private balcony", "Bathtub", "Skyline view"],
+  },
+    Luxury: {
+    blurb: "Two bedrooms, a private lounge and a mini kitchen with butler service.",
+    description:
+      "Our largest residence: two bedrooms, a private lounge and a mini kitchen with an espresso machine and wine fridge. Butler service, panoramic views, a jacuzzi and lounge access come with every Luxury stay.",
+    gallery: [
+      { src: "/images/luxury-bedroom.jpg", label: "Master bedroom" },
+      { src: "/images/suite.jpg", label: "Second bedroom" },
+      { src: "/images/luxury-living.jpg", label: "Private lounge" },
+      { src: "/images/luxury-kitchen.jpg", label: "Mini kitchen" },
+      { src: "/images/marble-bath.jpg", label: "Bathroom" },
+    ],
+    highlights: ["Two bedrooms", "Private lounge", "Mini kitchen", "Jacuzzi & butler", "Panoramic view"],
+  },
+};
+
+const profileFor = (type) => ROOM_PROFILES[type] || null;
+
+const galleryFor = (room) => {
+  if (!room) return [];
+  const profile = profileFor(room.roomType);
+  const custom = (room.images || []).filter((src) => src && !LEGACY_IMAGES.has(src));
+  const typeGallery = profile ? profile.gallery.map((item) => item.src) : [];
+  const labels = new Map(profile ? profile.gallery.map((item) => [item.src, item.label]) : []);
+  const sources = [...new Set([...custom, ...typeGallery])];
+  if (!sources.length) {
+    const fallback = room.images?.[0] || IMAGE_BY_TYPE[room.roomType] || "/images/deluxe.jpg";
+    return [{ src: fallback, label: "Room" }];
+  }
+  return sources.map((src) => ({ src, label: labels.get(src) || "Room" }));
+};
+
+const cardImage = (room) => {
+  const gallery = galleryFor(room);
+  if (gallery.length) {
+    // Select a different image per room based on room number for variety
+    const idx = Math.abs(room.roomNumber?.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) || 0) % gallery.length;
+    return gallery[idx].src;
+  }
+  return "/images/deluxe.jpg";
+};
 
 const ADDONS = [
   { name: "Breakfast", price: 1500, desc: "Daily breakfast for all guests" },
@@ -60,6 +124,7 @@ export default function Rooms() {
   const [sort, setSort] = useState("price-asc");
   const [availableOnly, setAvailableOnly] = useState(false);
   const [detailRoom, setDetailRoom] = useState(null);
+  const [detailPhoto, setDetailPhoto] = useState(0);
 
   const [bookingRoom, setBookingRoom] = useState(null);
   const [selectedAddons, setSelectedAddons] = useState([]);
@@ -97,6 +162,8 @@ export default function Rooms() {
         .filter((room) => {
           if (type !== "All" && room.roomType !== type) return false;
           if (availableOnly && room.status !== "Available") return false;
+          // Filter out Suite type entirely
+          if (room.roomType === "Suite") return false;
           return true;
         })
         .sort((a, b) => {
@@ -108,6 +175,11 @@ export default function Rooms() {
         }),
     [rooms, type, sort, availableOnly],
   );
+
+  const openDetails = (room) => {
+    setDetailPhoto(0);
+    setDetailRoom(room);
+  };
 
   const openBooking = (room) => {
     if (!user) {
@@ -210,6 +282,11 @@ export default function Rooms() {
     }
   };
 
+  const detailGallery = galleryFor(detailRoom);
+  const detailProfile = detailRoom ? profileFor(detailRoom.roomType) : null;
+  const activePhoto =
+    detailGallery[Math.min(detailPhoto, Math.max(detailGallery.length - 1, 0))] || null;
+
   return (
     <>
       <Hero />
@@ -281,7 +358,7 @@ export default function Rooms() {
                   <Tilt className="room-card">
                     <div className="room-card__media">
                       <img
-                        src={room.images?.[0] || IMAGE_BY_TYPE[room.roomType] || "/images/deluxe.jpg"}
+                        src={galleryFor(room)[index % galleryFor(room).length]?.src || IMAGE_BY_TYPE[room.roomType] || "/images/deluxe.jpg"}
                         alt={`${room.roomType} room ${room.roomNumber}`}
                         loading="lazy"
                       />
@@ -300,7 +377,8 @@ export default function Rooms() {
                         <span>{room.amenities?.length || 0} amenities</span>
                       </div>
                       <p style={{ fontSize: "0.9rem", color: "var(--muted)", marginBottom: 14 }}>
-                        {room.description ||
+                        {profileFor(room.roomType)?.blurb ||
+                          room.description ||
                           (room.amenities?.length
                             ? room.amenities.slice(0, 4).join(" · ")
                             : "Marble bath, blackout drapes and a bed dressed in linen.")}
@@ -317,7 +395,7 @@ export default function Rooms() {
                         <button
                           type="button"
                           className="btn btn--ghost btn--sm"
-                          onClick={() => setDetailRoom(room)}
+                          onClick={() => openDetails(room)}
                         >
                           Details
                         </button>
@@ -410,11 +488,34 @@ export default function Rooms() {
           subtitle={`${formatMoney(detailRoom.pricePerNight)} per night · sleeps ${detailRoom.capacity}`}
           onClose={() => setDetailRoom(null)}
         >
-          <img
-            src={detailRoom.images?.[0] || IMAGE_BY_TYPE[detailRoom.roomType] || "/images/deluxe.jpg"}
-            alt={`${detailRoom.roomType} room`}
-            style={{ borderRadius: 16, border: "1px solid var(--line)", marginBottom: 18 }}
-          />
+          <div className="room-gallery">
+            <div className="room-gallery__stage">
+              {activePhoto ? (
+                <img
+                  className="room-gallery__main"
+                  src={activePhoto.src}
+                  alt={`${detailRoom.roomType} ${activePhoto.label}`}
+                />
+              ) : null}
+              {activePhoto ? <span className="room-gallery__label">{activePhoto.label}</span> : null}
+            </div>
+            {detailGallery.length > 1 ? (
+              <div className="room-gallery__thumbs">
+                {detailGallery.map((photo, index) => (
+                  <button
+                    key={photo.src}
+                    type="button"
+                    className={`room-gallery__thumb${index === detailPhoto ? " is-active" : ""}`}
+                    onClick={() => setDetailPhoto(index)}
+                    aria-label={`Show ${photo.label}`}
+                  >
+                    <img src={photo.src} alt={photo.label} loading="lazy" />
+                    <span>{photo.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
 
           <div className="toolbar" style={{ marginBottom: 18 }}>
             <StatusPill value={detailRoom.status} />
@@ -423,9 +524,18 @@ export default function Rooms() {
           </div>
 
           <p style={{ color: "var(--muted)", fontSize: "0.92rem" }}>
-            {detailRoom.description ||
+            {detailProfile?.description ||
+              detailRoom.description ||
               "Marble bath, blackout drapes, a writing desk and a bed dressed in linen. Housekeeping refreshes the room twice a day and turndown is available on request."}
           </p>
+
+          {detailProfile?.highlights?.length ? (
+            <div className="chip-group" style={{ marginTop: 14 }}>
+              {detailProfile.highlights.map((item) => (
+                <span className="pill" key={item}>{item}</span>
+              ))}
+            </div>
+          ) : null}
 
           <h3 style={{ fontSize: "1.05rem", marginTop: 20 }}>Amenities</h3>
           <div className="chip-group" style={{ marginBottom: 18 }}>
