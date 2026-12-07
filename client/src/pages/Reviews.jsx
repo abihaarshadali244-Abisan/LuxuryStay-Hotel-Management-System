@@ -6,14 +6,12 @@ import { useAuth } from "../context/AuthContext";
 import { Modal } from "../components/ui";
 import { api, pickList } from "../api";
 
-const ROOM_TYPES = ["Standard", "Deluxe", "Suite", "Luxury", "Presidential"];
+const ROOM_TYPES = ["Standard", "Deluxe", "Luxury"];
 
 const IMAGE_BY_TYPE = {
-  Standard: "/images/deluxe.jpg",
-  Deluxe: "/images/deluxe.jpg",
-  Suite: "/images/suite.jpg",
-  Luxury: "/images/suite.jpg",
-  Presidential: "/images/hero.jpg",
+  Standard: "/images/standard-room.jpg",
+  Deluxe: "/images/deluxe-room.jpg",
+  Luxury: "/images/luxury-bedroom.jpg",
 };
 
 const NAMES = [
@@ -101,7 +99,7 @@ export default function Reviews() {
   const { user } = useAuth();
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState("Standard");
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState("");
@@ -231,7 +229,7 @@ export default function Reviews() {
 
           {/* filter pills */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 24 }}>
-            {["All", ...ROOM_TYPES].map((t) => (
+            {ROOM_TYPES.map((t) => (
               <button
                 key={t}
                 onClick={() => setFilter(t)}
