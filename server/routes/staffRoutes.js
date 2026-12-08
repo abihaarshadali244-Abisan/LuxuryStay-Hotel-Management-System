@@ -24,8 +24,8 @@ router.get("/", authMiddleware, authorizeRoles("admin", "manager"), getAllStaff)
 // Get Single Staff (Admin or Manager)
 router.get("/:id", authMiddleware, authorizeRoles("admin", "manager"), validateObjectId(), getStaffById);
 
-// Update Staff (Admin Only)
-router.put("/:id", authMiddleware, adminMiddleware, validateObjectId(), updateStaff);
+// Update Staff (Admin or Manager)
+router.put("/:id", authMiddleware, authorizeRoles("admin", "manager"), validateObjectId(), updateStaff);
 
 // Deactivate / Activate Staff (Admin Only)
 router.patch("/:id/status", authMiddleware, adminMiddleware, validateObjectId(), updateStaffStatus);

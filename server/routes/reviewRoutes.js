@@ -2,6 +2,7 @@ import express from "express";
 
 import {
     createReview,
+    getAllReviews,
     getReviewsByRoom,
     getReviewById,
     updateReview,
@@ -12,6 +13,14 @@ import authMiddleware from "../middleware/authMiddleware.js";
 import adminMiddleware, { authorizeRoles } from "../middleware/adminMiddleware.js";
 
 const router = express.Router();
+
+// Get all reviews (Admin, Manager)
+router.get(
+    "/",
+    authMiddleware,
+    authorizeRoles("admin", "manager"),
+    getAllReviews
+);
 
 // Create review (Guest, Staff)
 router.post(

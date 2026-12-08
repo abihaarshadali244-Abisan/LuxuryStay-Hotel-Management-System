@@ -14,49 +14,81 @@ import { authorizeRoles } from "../middleware/adminMiddleware.js";
 
 export const createReview = async (req, res) => {
     try {
-        const { room, rating, comment, category } = req.body;
+        const { room, roomType, rating, comment, category, phone, numberOfGuests, checkInDate, checkOutDate } = req.body;
 
-        if (!room || !rating || rating < 1 || rating > 5 || !comment) {
+        if (!rating || rating < 1 || rating > 5 || !comment) {
             return res.status(400).json({
                 success: false,
-                message: "Room, rating (1-5), and comment are required.",
+                message: "Rating (1-5) and comment are required.",
             });
         }
 
-        // Check if room exists
-        const roomExists = await Room.findById(room);
-        if (!roomExists) {
-            return res.status(404).json({
-                success: false,
-                message: "Room not found.",
-            });
+        // If a specific room is provided, check if it exists
+        if (room) {
+            const roomExists = await Room.findById(room);
+            if (!roomExists) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Room not found.",
+                });
+            }
         }
 
-        // Check if user has already reviewed this room
-        const existingReview = await Review.findOne({
-            user: req.user.id,
-            room: room,
-        });
+        // Check if user has already reviewed this room/roomType
+        const existingQuery = { user: req.user.id };
+        if (room) existingQuery.room = room;
+        else if (roomType) existingQuery.roomType = roomType;
+
+        const existingReview = await Review.findOne(existingQuery);
 
         if (existingReview) {
             return res.status(409).json({
                 success: false,
-                message: "You have already reviewed this room.",
+                message: "You have already reviewed this room type.",
             });
         }
 
         const review = await Review.create({
             user: req.user.id,
-            room,
+            room: room || null,
+            roomType: roomType || "",
             rating,
             comment,
             category: category || "Hotel",
+            phone: phone || "",
+            numberOfGuests: numberOfGuests || 1,
+            checkInDate: checkInDate || null,
+            checkOutDate: checkOutDate || null,
         });
 
         res.status(201).json({
             success: true,
             message: "Review created successfully!",
             review,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// ========================================
+// 2a. GET ALL REVIEWS
+// ========================================
+
+export const getAllReviews = async (req, res) => {
+    try {
+        const reviews = await Review.find({ roomType: { $in: ["Standard", "Deluxe", "Luxury", ""] } })
+            .populate("user", "fullName email phone avatar")
+            .populate("room", "roomType roomNumber")
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            totalReviews: reviews.length,
+            reviews,
         });
     } catch (error) {
         res.status(500).json({
@@ -232,6 +264,7 @@ export const deleteReview = async (req, res) => {
 
 export default {
     createReview,
+    getAllReviews,
     getReviewsByRoom,
     getReviewById,
     updateReview,

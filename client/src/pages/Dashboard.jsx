@@ -1419,7 +1419,7 @@ export default function Dashboard() {
             setSettingsBusy(true);
             try {
               const res = await api("/settings", {
-                method: "PUT",
+                method: "PATCH",
                 body: {
                   taxRate: Number(settingsForm.taxRate),
                   currency: settingsForm.currency,
