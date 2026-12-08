@@ -824,7 +824,7 @@ export default function Dashboard() {
             render: (row) => (
               <select
                 className="select"
-                style={{ padding: "8px 34px 8px 12px", fontSize: "0.82rem" }}
+                style={{ padding: "8px 30px 8px 12px", fontSize: "0.82rem", minWidth: 132, width: "auto" }}
                 value={row.status}
                 disabled={busyId === `room-${row._id}`}
                 aria-label={`Update status for room ${row.roomNumber}`}
@@ -1252,7 +1252,7 @@ export default function Dashboard() {
             render: (row) => (
               <select
                 className="select"
-                style={{ padding: "8px 34px 8px 12px", fontSize: "0.82rem" }}
+                style={{ padding: "8px 30px 8px 12px", fontSize: "0.82rem", minWidth: 132, width: "auto" }}
                 value={row.availability || "Not Available"}
                 disabled={busyId === `avail-${row._id}`}
                 aria-label={`Today availability for ${row.fullName || row.user?.fullName || "staff"}`}
@@ -1271,7 +1271,39 @@ export default function Dashboard() {
               </select>
             ),
           },
-          { key: "status", label: "Status", render: (row) => <StatusPill value={row.status || row.user?.status} /> },
+          {
+            key: "status",
+            label: "Status",
+            render: (row) => {
+              const isActive = (row.status || "Active") === "Active";
+              const busy = busyId === `status-${row._id}`;
+              return (
+                <button
+                  type="button"
+                  className={`pill ${isActive ? "pill--ok" : "pill--bad"}`}
+                  style={{ cursor: busy ? "wait" : "pointer", border: "1px solid currentColor", background: "transparent" }}
+                  disabled={busy}
+                  title={isActive ? "Click to mark not active" : "Click to mark active"}
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    act(
+                      `status-${row._id}`,
+                      `/staff/${row._id}`,
+                      { method: "PUT", body: { status: isActive ? "Inactive" : "Active" } },
+                      isActive
+                        ? `${row.fullName || "Staff"} → Not Active`
+                        : `${row.fullName || "Staff"} → Active`,
+                    )
+                  }
+                >
+                  <span aria-hidden="true" style={{ marginRight: 6 }}>
+                    {isActive ? "\u25CF" : "\u25CB"}
+                  </span>
+                  {isActive ? "Active" : "Not Active"}
+                </button>
+              );
+            },
+          },
         ]}
         rows={staffList.map((member) => ({ key: member._id, data: member }))}
         empty="Koi staff profile nahi"
