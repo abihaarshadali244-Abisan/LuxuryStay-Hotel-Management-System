@@ -85,10 +85,30 @@ const ADDONS = [
   { name: "Breakfast", price: 1500, desc: "Daily breakfast for all guests" },
   { name: "Lunch", price: 2500, desc: "Lunch at the restaurant" },
   { name: "Dinner", price: 3500, desc: "Dinner / chef's table" },
-  { name: "Spa", price: 4000, desc: "Spa access & one treatment" },
-  { name: "Gym", price: 1000, desc: "Gym & fitness access" },
-  { name: "Kids area", price: 1200, desc: "Kids play area access" },
+  { name: "Spa", price: 4000, desc: "Spa access & one treatment", pass: true },
+  { name: "Gym", price: 1000, desc: "Gym & fitness access", pass: true },
+  { name: "Kids area", price: 1200, desc: "Kids play area access", pass: true },
 ];
+
+// Spa / Gym / Kids area ask for the names of the people using the pass and the
+// days they will visit; the hotel issues one printed ID per pass.
+const PASS_NAME_LABEL = {
+  Spa: "Guest names (comma separated)",
+  Gym: "Guest names (comma separated)",
+  "Kids area": "Kid names (comma separated)",
+};
+
+const PASS_NAME_PLACEHOLDER = {
+  Spa: "e.g. Ali, Sara",
+  Gym: "e.g. Ahmed, Bilal",
+  "Kids area": "e.g. Zara, Hamza",
+};
+
+const splitNames = (value) =>
+  String(value || "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const tomorrowISO = () => {
@@ -128,6 +148,7 @@ export default function Rooms() {
 
   const [bookingRoom, setBookingRoom] = useState(null);
   const [selectedAddons, setSelectedAddons] = useState([]);
+  const [passDetails, setPassDetails] = useState({});
   const [form, setForm] = useState({
     checkInDate: todayISO(),
     checkOutDate: tomorrowISO(),
@@ -190,6 +211,7 @@ export default function Rooms() {
     setBookingError("");
     setBookingConfirm(null);
     setSelectedAddons([]);
+    setPassDetails({});
     setBookingRoom(room);
   };
 
@@ -199,6 +221,59 @@ export default function Rooms() {
     const diff = Math.round((end - start) / 86400000);
     return Number.isFinite(diff) && diff > 0 ? diff : 0;
   }, [form.checkInDate, form.checkOutDate]);
+
+  // Every date inside the stay, offered as visit days for Spa / Gym / Kids area.
+  const stayDays = useMemo(() => {
+    if (!form.checkInDate || !form.checkOutDate) return [];
+    const start = new Date(form.checkInDate);
+    const end = new Date(form.checkOutDate);
+    const days = [];
+    for (let day = new Date(start); day < end; day.setDate(day.getDate() + 1)) {
+      const copy = new Date(day);
+      days.push({
+        iso: copy.toISOString().slice(0, 10),
+        label: copy.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" }),
+      });
+    }
+    return days;
+  }, [form.checkInDate, form.checkOutDate]);
+
+  const toggleAddon = (addon) => {
+    const active = selectedAddons.some((item) => item.name === addon.name);
+
+    if (active) {
+      setSelectedAddons((prev) => prev.filter((item) => item.name !== addon.name));
+      setPassDetails((prev) => {
+        const next = { ...prev };
+        delete next[addon.name];
+        return next;
+      });
+      return;
+    }
+
+    setSelectedAddons((prev) => [...prev, addon]);
+    if (addon.pass) {
+      setPassDetails((prev) => ({
+        ...prev,
+        [addon.name]: prev[addon.name] || {
+          names: "",
+          days: form.checkInDate ? [form.checkInDate] : [],
+        },
+      }));
+    }
+  };
+
+  const updatePass = (name, patch) =>
+    setPassDetails((prev) => ({ ...prev, [name]: { ...(prev[name] || {}), ...patch } }));
+
+  const togglePassDay = (name, iso) =>
+    setPassDetails((prev) => {
+      const current = prev[name] || { names: "", days: [] };
+      const days = current.days.includes(iso)
+        ? current.days.filter((day) => day !== iso)
+        : [...current.days, iso].sort();
+      return { ...prev, [name]: { ...current, days } };
+    });
 
   const maxAdults = 2;
   const maxChildren = bookingRoom?.roomType === "Luxury" ? 2 : 3;
@@ -227,6 +302,19 @@ export default function Rooms() {
       return;
     }
 
+    const passAddons = selectedAddons.filter((item) => item.pass);
+    for (const addon of passAddons) {
+      const details = passDetails[addon.name] || { names: "", days: [] };
+      if (!splitNames(details.names).length) {
+        setBookingError(`${addon.name}: please enter the name(s) of the people using the pass.`);
+        return;
+      }
+      if (!details.days?.length) {
+        setBookingError(`${addon.name}: please select at least one visit day.`);
+        return;
+      }
+    }
+
     setSubmitting(true);
     setBookingError("");
     try {
@@ -240,6 +328,11 @@ export default function Rooms() {
           children: Number(form.children) || 0,
           specialRequests: form.specialRequests,
           addons: selectedAddons.map((item) => ({ name: item.name, price: item.price })),
+          experiences: passAddons.map((item) => ({
+            type: item.name,
+            names: splitNames(passDetails[item.name]?.names),
+            days: passDetails[item.name]?.days || [],
+          })),
         },
       });
       setBookingConfirm({
@@ -249,6 +342,7 @@ export default function Rooms() {
         nights,
         total: Number(res?.booking?.totalPrice) || estimate + tax,
         invoice: res?.invoice || null,
+        passes: res?.booking?.experiences || [],
       });
       setBookingError("");
       load();
@@ -409,8 +503,8 @@ export default function Rooms() {
 
           {!user ? (
             <p className="form-note" style={{ marginTop: 24, textAlign: "center" }}>
-              Reservations ke liye <Link to="/login?next=%2Frooms">sign in</Link> karein ya{" "}
-              <Link to="/register">account banayein</Link>.
+              <Link to="/login?next=%2Frooms">Sign in</Link> to make a reservation or{" "}
+              <Link to="/register">create an account</Link>.
             </p>
           ) : null}
         </div>
@@ -622,6 +716,36 @@ export default function Rooms() {
                 ) : null}
               </div>
 
+              {bookingConfirm.passes?.length ? (
+                <div
+                  style={{
+                    border: "1px solid var(--line)",
+                    borderRadius: 12,
+                    padding: "12px 14px",
+                    display: "grid",
+                    gap: 8,
+                  }}
+                >
+                  <strong style={{ fontSize: "0.9rem" }}>Your Spa / Gym / Kids area pass IDs</strong>
+                  {bookingConfirm.passes.map((pass) => (
+                    <div key={pass.experienceId} style={{ fontSize: "0.85rem" }}>
+                      <div>
+                        <strong>{pass.type} pass</strong> · <span className="gold">{pass.experienceId}</span>
+                      </div>
+                      <small className="cell-muted">
+                        {(pass.names || []).join(", ")} ·{" "}
+                        {(pass.days || [])
+                          .map((day) => new Date(day).toLocaleDateString("en-GB"))
+                          .join(", ")}
+                      </small>
+                    </div>
+                  ))}
+                  <small className="cell-muted">
+                    These IDs are printed on your booking PDF (paid and unpaid).
+                  </small>
+                </div>
+              ) : null}
+
               <p className="form-note" style={{ margin: 0, textAlign: "center" }}>
                 {bookingConfirm.invoice ? (
                   <>
@@ -723,13 +847,7 @@ export default function Rooms() {
                     <button
                       key={addon.name}
                       type="button"
-                      onClick={() =>
-                        setSelectedAddons((prev) =>
-                          active
-                            ? prev.filter((item) => item.name !== addon.name)
-                            : [...prev, addon],
-                        )
-                      }
+                      onClick={() => toggleAddon(addon)}
                       style={{
                         textAlign: "left",
                         padding: "10px 12px",
@@ -750,6 +868,73 @@ export default function Rooms() {
               </div>
             </div>
 
+            {selectedAddons.some((item) => item.pass) ? (
+              <div className="field">
+                <label>Pass details (names &amp; visit days)</label>
+                <div style={{ display: "grid", gap: 12, marginTop: 6 }}>
+                  {selectedAddons
+                    .filter((item) => item.pass)
+                    .map((addon) => {
+                      const details = passDetails[addon.name] || { names: "", days: [] };
+                      return (
+                        <div
+                          key={addon.name}
+                          style={{
+                            border: "1px solid var(--line)",
+                            borderRadius: 12,
+                            padding: "12px 14px",
+                            display: "grid",
+                            gap: 8,
+                          }}
+                        >
+                          <strong style={{ fontSize: "0.9rem" }}>{addon.name} pass</strong>
+                          <input
+                            className="input"
+                            type="text"
+                            aria-label={`${addon.name} pass names`}
+                            placeholder={PASS_NAME_PLACEHOLDER[addon.name] || "Names"}
+                            value={details.names}
+                            onChange={(event) => updatePass(addon.name, { names: event.target.value })}
+                            required
+                          />
+                          <small style={{ color: "var(--muted)" }}>
+                            {PASS_NAME_LABEL[addon.name] || "Names"}
+                          </small>
+                          <div>
+                            <small style={{ color: "var(--muted)", display: "block", marginBottom: 6 }}>
+                              Visit days
+                            </small>
+                            <div className="chip-group">
+                              {stayDays.length ? (
+                                stayDays.map((day) => {
+                                  const checked = details.days.includes(day.iso);
+                                  return (
+                                    <button
+                                      key={day.iso}
+                                      type="button"
+                                      className={`pill ${checked ? "pill--gold" : ""}`}
+                                      style={{ cursor: "pointer" }}
+                                      aria-pressed={checked}
+                                      onClick={() => togglePassDay(addon.name, day.iso)}
+                                    >
+                                      {day.label}
+                                    </button>
+                                  );
+                                })
+                              ) : (
+                                <span className="form-note" style={{ margin: 0 }}>
+                                  Select valid dates first.
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            ) : null}
+
             <div className="field">
               <label htmlFor="specialRequests">Special requests</label>
               <textarea
@@ -769,11 +954,19 @@ export default function Rooms() {
                   <span>{nights > 0 ? nights : "—"}</span>
                 </li>
                 <li>
-                  <span>Room subtotal</span>
+                  <span>Room · {nights > 0 ? nights : 0} night{nights === 1 ? "" : "s"}</span>
                   <span>{bookingRoom ? formatMoney(nights * Number(bookingRoom.pricePerNight || 0)) : "—"}</span>
                 </li>
+                {selectedAddons.map((addon) => (
+                  <li key={addon.name}>
+                    <span>
+                      {addon.name} · {formatMoney(addon.price)} x {nights > 0 ? nights : 0} night{nights === 1 ? "" : "s"}
+                    </span>
+                    <span>{formatMoney(Number(addon.price) * (nights > 0 ? nights : 0))}</span>
+                  </li>
+                ))}
                 <li>
-                  <span>Add-ons ({selectedAddons.length})</span>
+                  <span>Add-ons subtotal</span>
                   <span>{addonsTotal ? formatMoney(addonsTotal) : "—"}</span>
                 </li>
                 <li>

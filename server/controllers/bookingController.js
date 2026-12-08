@@ -56,6 +56,43 @@ import { sendBookingConfirmationEmail, sendInvoicePdfEmail } from "../utils/emai
 
 const STAFF_ROLES = ["admin", "manager", "receptionist"];
 
+// Spa / Gym / Kids area passes: each one gets an ID printed on the PDF.
+const EXPERIENCE_TYPES = ["Spa", "Gym", "Kids area"];
+const EXPERIENCE_PREFIX = { Spa: "SPA", Gym: "GYM", "Kids area": "KID" };
+const EXPERIENCE_STATUSES = ["Scheduled", "Arrived", "Departed", "No Show"];
+
+function makeExperienceId(type) {
+    const prefix = EXPERIENCE_PREFIX[type] || "EXP";
+    const stamp = Date.now().toString(36).toUpperCase().slice(-4);
+    return `${prefix}-${stamp}${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+}
+
+// Normalise the passes sent from the reservation form.
+function buildExperiences(experiences, addons, checkIn) {
+    if (!Array.isArray(experiences)) return [];
+
+    return experiences
+        .filter((item) => item && EXPERIENCE_TYPES.includes(item.type))
+        .map((item) => {
+            const names = (Array.isArray(item.names) ? item.names : [])
+                .map((name) => String(name).trim())
+                .filter(Boolean);
+            const days = (Array.isArray(item.days) ? item.days : [])
+                .map((day) => new Date(day))
+                .filter((day) => !Number.isNaN(day.getTime()));
+            const addon = (addons || []).find((entry) => entry.name === item.type);
+
+            return {
+                experienceId: makeExperienceId(item.type),
+                type: item.type,
+                names: names.length ? names : ["Guest"],
+                days: days.length ? days : [checkIn],
+                price: addon ? Number(addon.price) || 0 : 0,
+                status: "Scheduled",
+            };
+        });
+}
+
 // ==================================
 // 1. CREATE BOOKING (Guest or Staff on behalf of Guest)
 // ==================================
@@ -72,6 +109,7 @@ export const createBooking = async (req, res) => {
             specialRequests,
             confirmImmediately,
             addons,
+            experiences,
         } = req.body;
 
         const isStaff = STAFF_ROLES.includes(req.user.role);
@@ -133,6 +171,7 @@ export const createBooking = async (req, res) => {
             : [];
         const addonsPerNight = safeAddons.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
         const addonsTotal = addonsPerNight * nights;
+        const safeExperiences = buildExperiences(experiences, safeAddons, checkIn);
         const totalPrice = nights * selectedRoom.pricePerNight + addonsTotal;
 
         const totalGuests = (adults || 1) + (children || 0);
@@ -194,6 +233,7 @@ export const createBooking = async (req, res) => {
             totalPrice,
             addons: safeAddons,
             addonsTotal,
+            experiences: safeExperiences,
             bookingStatus,
             specialRequests,
             createdBy: req.user.id,
@@ -795,6 +835,17 @@ export const checkInGuest = async (req, res) => {
 
         booking.bookingStatus = "Checked-In";
         booking.checkedInAt = new Date();
+
+        // Spa / Gym / Kids passes start with the stay: a scheduled pass becomes
+        // Arrived at check-in. Reception can still correct the time in the
+        // Gym / Spa / Kids area dashboard sections.
+        (booking.experiences || []).forEach((pass) => {
+            if (pass.status === "Scheduled") {
+                pass.status = "Arrived";
+                pass.arrivedAt = booking.checkedInAt;
+            }
+        });
+
         await booking.save();
 
         // The billing ledger must hold this stay, and the guest gets the PDF at
@@ -893,6 +944,15 @@ export const checkOutGuest = async (req, res) => {
 
         booking.bookingStatus = "Checked-Out";
         booking.checkedOutAt = new Date();
+
+        // Passes close with the stay: Arrived → Departed.
+        (booking.experiences || []).forEach((pass) => {
+            if (pass.status === "Arrived") {
+                pass.status = "Departed";
+                pass.departedAt = booking.checkedOutAt;
+            }
+        });
+
         await booking.save();
 
         // Update room to Cleaning
@@ -961,6 +1021,99 @@ export const checkOutGuest = async (req, res) => {
             roomStatus: room ? room.status : undefined,
             invoice,
             ...(cleaningTask && { cleaningTask }),
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// ==================================
+// 9. UPDATE A SPA / GYM / KIDS AREA PASS
+// Staff record when the pass holder arrived or left, or mark a no show.
+// ==================================
+export const updateExperienceStatus = async (req, res) => {
+    try {
+        const { experienceId } = req.params;
+        const { status, arrivedAt, departedAt } = req.body || {};
+
+        if (status !== undefined && !EXPERIENCE_STATUSES.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: `Invalid status. Use one of: ${EXPERIENCE_STATUSES.join(", ")}.`,
+            });
+        }
+
+        const booking = await Booking.findById(req.params.id);
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found!",
+            });
+        }
+
+        const pass = (booking.experiences || []).find(
+            (item) => item.experienceId === experienceId,
+        );
+
+        if (!pass) {
+            return res.status(404).json({
+                success: false,
+                message: "Experience pass not found on this booking.",
+            });
+        }
+
+        const toDate = (value) => {
+            if (value === null || value === "") return null;
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? undefined : date;
+        };
+
+        const arrived = toDate(arrivedAt);
+        const departed = toDate(departedAt);
+
+        if (
+            (arrivedAt !== undefined && arrived === undefined) ||
+            (departedAt !== undefined && departed === undefined)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter a valid arrival or departure time.",
+            });
+        }
+
+        if (departedAt !== undefined) {
+            pass.departedAt = departed;
+            if (departed) pass.status = "Departed";
+        }
+
+        if (arrivedAt !== undefined) {
+            pass.arrivedAt = arrived;
+            if (arrived) {
+                pass.status = "Arrived";
+                if (pass.departedAt && pass.departedAt < arrived) pass.departedAt = null;
+            }
+        }
+
+        if (status !== undefined) {
+            pass.status = status;
+            if (status === "Scheduled" || status === "No Show") {
+                pass.arrivedAt = null;
+                pass.departedAt = null;
+            }
+            if (status === "Arrived" && !pass.arrivedAt) pass.arrivedAt = new Date();
+            if (status === "Departed" && !pass.departedAt) pass.departedAt = new Date();
+        }
+
+        await booking.save();
+
+        res.status(200).json({
+            success: true,
+            message: `${pass.type} pass ${pass.experienceId} → ${pass.status}`,
+            experience: pass,
+            booking,
         });
     } catch (error) {
         res.status(500).json({

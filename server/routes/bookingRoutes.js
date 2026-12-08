@@ -10,6 +10,7 @@ import {
     cancelBooking,
     checkInGuest,
     checkOutGuest,
+    updateExperienceStatus,
 } from "../controllers/bookingController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
@@ -56,6 +57,15 @@ router.patch(
 
 // Cancel Booking (Staff or Owner)
 router.patch("/:id/cancel", authMiddleware, validateObjectId(), cancelBooking);
+
+// Spa / Gym / Kids area pass — record arrival / departure (staff only)
+router.patch(
+    "/:id/experiences/:experienceId",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist"),
+    validateObjectId(),
+    updateExperienceStatus
+);
 
 // Check-In Guest (Admin / Manager / Receptionist)
 router.patch(

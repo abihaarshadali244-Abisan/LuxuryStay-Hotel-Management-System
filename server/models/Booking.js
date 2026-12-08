@@ -74,6 +74,36 @@ const bookingSchema = new mongoose.Schema(
             min: 0,
         },
 
+        // Spa / Gym / Kids area passes booked with the reservation. Every pass
+        // carries its own ID (printed on the booking PDF) plus the names of the
+        // people/kids using it and the days they will visit.
+        experiences: {
+            type: [
+                new mongoose.Schema(
+                    {
+                        experienceId: { type: String, required: true, trim: true },
+                        type: {
+                            type: String,
+                            enum: ["Spa", "Gym", "Kids area"],
+                            required: true,
+                        },
+                        names: { type: [String], default: [] },
+                        days: { type: [Date], default: [] },
+                        price: { type: Number, default: 0, min: 0 },
+                        status: {
+                            type: String,
+                            enum: ["Scheduled", "Arrived", "Departed", "No Show"],
+                            default: "Scheduled",
+                        },
+                        arrivedAt: { type: Date, default: null },
+                        departedAt: { type: Date, default: null },
+                    },
+                    { _id: false },
+                ),
+            ],
+            default: [],
+        },
+
         // Total booking price (room + add-ons)
         totalPrice: {
             type: Number,

@@ -26,6 +26,32 @@ export function renderInvoicePdf(invoice, variant = "current") {
         const balanceDue = isBookingDoc ? totalAmount : Number(invoice.balanceDue || 0);
         const paymentStatus = isBookingDoc ? "Unpaid" : invoice.paymentStatus;
 
+        const booking = invoice.booking || {};
+        const addons = Array.isArray(booking.addons) ? booking.addons : [];
+        const experiences = Array.isArray(booking.experiences) ? booking.experiences : [];
+        const nights =
+            booking.checkInDate && booking.checkOutDate
+                ? Math.max(
+                      1,
+                      Math.round(
+                          (new Date(booking.checkOutDate) - new Date(booking.checkInDate)) /
+                              86400000
+                      )
+                  )
+                : 1;
+        const dateOnly = (value) =>
+            value ? new Date(value).toLocaleDateString("en-GB") : "—";
+        const dateTime = (value) =>
+            value
+                ? new Date(value).toLocaleString("en-GB", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                  })
+                : "—";
+
         doc.fontSize(25).fillColor("#B08D57").text("LuxuryStay Hotel", { align: "center" });
         doc.moveDown();
         doc.fontSize(18)
@@ -59,7 +85,21 @@ export function renderInvoicePdf(invoice, variant = "current") {
         doc.moveDown();
         doc.fontSize(11);
 
-        doc.text(`Room Charges: ${money(invoice.roomCharges)}`);
+        doc.text(`Room Charges (${nights} night${nights === 1 ? "" : "s"}): ${money(invoice.roomCharges)}`);
+
+        if (addons.length > 0) {
+            doc.fontSize(10).text("   Add-ons (per night):");
+            addons.forEach((addon) => {
+                const lineTotal = Number(addon.price || 0) * nights;
+                doc.fontSize(10).text(
+                    `     - ${addon.name}: ${money(addon.price)} x ${nights} night${
+                        nights === 1 ? "" : "s"
+                    } = ${money(lineTotal)}`
+                );
+            });
+            doc.fontSize(11);
+        }
+
         doc.text(`Service Charges: ${money(invoice.serviceCharges)}`);
 
         if (Array.isArray(invoice.serviceItems) && invoice.serviceItems.length > 0) {
@@ -89,6 +129,34 @@ export function renderInvoicePdf(invoice, variant = "current") {
         if (invoice.notes) {
             doc.moveDown();
             doc.text(`Notes: ${invoice.notes}`);
+        }
+
+        if (experiences.length > 0) {
+            doc.moveDown(1.5);
+            doc.fontSize(14).fillColor("#B08D57").text("Spa / Gym / Kids Area Passes");
+            doc.moveDown(0.5);
+
+            experiences.forEach((pass) => {
+                doc.fontSize(11).fillColor("black").text(`${pass.type} Pass ID: ${pass.experienceId}`);
+                doc.fontSize(10).text(
+                    `   Name(s): ${(pass.names || []).join(", ") || "—"}`
+                );
+                doc.fontSize(10).text(
+                    `   Visit day(s): ${
+                        (pass.days || []).map((day) => dateOnly(day)).join(", ") || "—"
+                    }`
+                );
+                doc.fontSize(10).text(
+                    `   Per night: ${money(pass.price)} x ${nights} night${
+                        nights === 1 ? "" : "s"
+                    } = ${money(Number(pass.price || 0) * nights)}`
+                );
+                doc.fontSize(10).text(`   Status: ${pass.status || "Scheduled"}`);
+                if (pass.arrivedAt) doc.fontSize(10).text(`   Arrived at: ${dateTime(pass.arrivedAt)}`);
+                if (pass.departedAt)
+                    doc.fontSize(10).text(`   Departed at: ${dateTime(pass.departedAt)}`);
+                doc.moveDown(0.5);
+            });
         }
 
         doc.moveDown(1.5);

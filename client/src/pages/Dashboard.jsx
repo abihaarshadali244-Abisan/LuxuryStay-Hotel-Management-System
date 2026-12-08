@@ -88,6 +88,34 @@ const roomLabel = (booking) => {
   return `${room.roomType || "Room"} · ${room.roomNumber || ""}`.trim();
 };
 
+const bookingNights = (booking) => {
+  const start = new Date(booking?.checkInDate);
+  const end = new Date(booking?.checkOutDate);
+  const diff = Math.round((end - start) / 86400000);
+  return Number.isFinite(diff) && diff > 0 ? diff : 1;
+};
+
+const PASS_TONE = {
+  Arrived: "ok",
+  Departed: "warn",
+  "No Show": "bad",
+  Scheduled: "gold",
+};
+
+const timeValue = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+};
+
+const stampLabel = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} ${timeValue(value)}`;
+};
+
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const role = user?.role || "guest";
@@ -775,6 +803,37 @@ export default function Dashboard() {
             <StatusPill value={row.paymentStatus} />
           ),
       },
+      {
+        key: "charges",
+        label: "Charges",
+        className: "cell-charges",
+        render: (row) => {
+          const nights = bookingNights(row);
+          const room = nights * Number(row.room?.pricePerNight || 0);
+          const invoice = invoices.find(
+            (item) => String(item.booking?._id || item.booking) === String(row._id),
+          );
+          return (
+            <div style={{ display: "grid", gap: 2, fontSize: "0.72rem", lineHeight: 1.45, maxWidth: 210 }}>
+              <span>Room · {nights} night{nights === 1 ? "" : "s"}: {formatMoney(room)}</span>
+              {(row.addons || []).map((addon) => (
+                <span key={addon.name}>
+                  {addon.name}: {formatMoney(Number(addon.price) * nights)}
+                </span>
+              ))}
+              {invoice ? <span>Tax ({invoice.taxRate}%): {formatMoney(invoice.taxAmount)}</span> : null}
+              {invoice ? (
+                <span>
+                  Invoice: {formatMoney(invoice.totalAmount)} · {invoice.paymentStatus}
+                </span>
+              ) : null}
+              {(row.experiences || []).length ? (
+                <span>Passes: {row.experiences.map((pass) => pass.experienceId).join(", ")}</span>
+              ) : null}
+            </div>
+          );
+        },
+      },
       { key: "total", label: "Total", className: "cell-total", render: (row) => formatMoney(row.totalPrice) },
     ];
 
@@ -1361,143 +1420,236 @@ export default function Dashboard() {
     </div>
   );
 
-  const renderGym = () => {
-    const rows = bookings
-      .filter((b) => (b.addons || []).some((a) => a.name === "Gym"))
-      .map((b) => ({ key: b._id, data: b }));
-    return (
-      <div className="panel">
-        <div className="panel__head">
-          <div>
-            <h3>Gym</h3>
-            <small>{rows.length} booking{rows.length === 1 ? "" : "s"} with Gym add-on</small>
-          </div>
-        </div>
-        <Table
-          columns={[
-            {
-        key: "guest",
-        label: "Guest",
-        render: (row) => (
-          <div style={{ display: "grid", gap: 2, maxWidth: 190 }}>
-            <span>{isStaff ? guestName(row) : "You"}</span>
-            {row.specialRequests ? (
-              <small
-                className="cell-muted"
-                style={{ fontSize: "0.72rem", lineHeight: 1.4, whiteSpace: "normal" }}
-                title={row.specialRequests}
-              >
-                <strong style={{ fontWeight: 600 }}>Request:</strong> {row.specialRequests}
-              </small>
-            ) : null}
-          </div>
-        ),
-      },
-            { key: "room", label: "Room", render: (row) => roomLabel(row) },
-            { key: "stay", label: "Stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
-            { key: "addon", label: "Gym add-on", render: (row) => {
-              const a = (row.addons || []).find((x) => x.name === "Gym");
-              return a ? `${formatMoney(a.price)} / night` : "—";
-            } },
-            { key: "status", label: "Status", render: (row) => <StatusPill value={row.bookingStatus} /> },
-          ]}
-          rows={rows}
-          empty="Koi booking Gym add-on ke saath nahi"
-        />
-      </div>
+  // Spa / Gym / Kids area: every pass with its ID, names, visit days and the
+  // arrival / departure record the admin sets from this table.
+  const patchPass = (booking, pass, body, message) =>
+    act(
+      `pass-${pass.experienceId}`,
+      `/bookings/${booking._id}/experiences/${pass.experienceId}`,
+      { method: "PATCH", body },
+      message,
+    );
+
+  const setPassTime = (booking, pass, field, value) => {
+    if (!value) return;
+    const [hours, minutes] = value.split(":").map(Number);
+    const now = new Date();
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
+    const label = field === "arrivedAt" ? "Arrived" : "Departed";
+    return patchPass(
+      booking,
+      pass,
+      { [field]: at.toISOString() },
+      `${pass.experienceId} → ${label} at ${value}`,
     );
   };
 
-  const renderSpa = () => {
-    const rows = bookings
-      .filter((b) => (b.addons || []).some((a) => a.name === "Spa"))
-      .map((b) => ({ key: b._id, data: b }));
-    return (
-      <div className="panel">
-        <div className="panel__head">
-          <div>
-            <h3>Spa</h3>
-            <small>{rows.length} booking{rows.length === 1 ? "" : "s"} with Spa add-on</small>
-          </div>
-        </div>
-        <Table
-          columns={[
-            {
-        key: "guest",
-        label: "Guest",
-        render: (row) => (
-          <div style={{ display: "grid", gap: 2, maxWidth: 190 }}>
-            <span>{isStaff ? guestName(row) : "You"}</span>
-            {row.specialRequests ? (
-              <small
-                className="cell-muted"
-                style={{ fontSize: "0.72rem", lineHeight: 1.4, whiteSpace: "normal" }}
-                title={row.specialRequests}
-              >
-                <strong style={{ fontWeight: 600 }}>Request:</strong> {row.specialRequests}
-              </small>
-            ) : null}
-          </div>
-        ),
-      },
-            { key: "room", label: "Room", render: (row) => roomLabel(row) },
-            { key: "stay", label: "Stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
-            { key: "addon", label: "Spa add-on", render: (row) => {
-              const a = (row.addons || []).find((x) => x.name === "Spa");
-              return a ? `${formatMoney(a.price)} / night` : "—";
-            } },
-            { key: "status", label: "Status", render: (row) => <StatusPill value={row.bookingStatus} /> },
-          ]}
-          rows={rows}
-          empty="Koi booking Spa add-on ke saath nahi"
-        />
-      </div>
-    );
-  };
+  const markPass = (booking, pass, status) =>
+    patchPass(booking, pass, { status }, `${pass.experienceId} → ${status}`);
 
-  const renderKids = () => {
-    const rows = bookings
-      .filter((b) => (b.addons || []).some((a) => a.name === "Kids area"))
-      .map((b) => ({ key: b._id, data: b }));
+  const renderPassSection = (type) => {
+    const rows = [];
+
+    bookings.forEach((booking) => {
+      const passes = (booking.experiences || []).filter((pass) => pass.type === type);
+      passes.forEach((pass) =>
+        rows.push({ key: `${booking._id}-${pass.experienceId}`, data: { booking, pass } }),
+      );
+      const hasAddon = (booking.addons || []).some((addon) => addon.name === type);
+      if (hasAddon && passes.length === 0) {
+        rows.push({ key: `${booking._id}-legacy`, data: { booking, pass: null } });
+      }
+    });
+
+    const columns = [
+      {
+        key: "passId",
+        label: "Pass ID",
+        className: "cell-code",
+        render: (row) =>
+          row.pass ? (
+            <span className="cell-strong">{row.pass.experienceId}</span>
+          ) : (
+            <small className="cell-muted">No pass ID</small>
+          ),
+      },
+      {
+        key: "guest",
+        label: "Guest",
+        render: (row) => (
+          <div style={{ display: "grid", gap: 2, maxWidth: 160 }}>
+            <span>{guestName(row.booking)}</span>
+            <small className="cell-muted">{roomLabel(row.booking)}</small>
+          </div>
+        ),
+      },
+      {
+        key: "names",
+        label: type === "Kids area" ? "Kid names" : "Names",
+        render: (row) =>
+          row.pass && (row.pass.names || []).length ? (
+            <span style={{ whiteSpace: "normal", maxWidth: 180, display: "inline-block" }}>
+              {row.pass.names.join(", ")}
+            </span>
+          ) : (
+            "—"
+          ),
+      },
+      {
+        key: "days",
+        label: "Visit days",
+        render: (row) =>
+          row.pass && (row.pass.days || []).length ? (
+            <span style={{ whiteSpace: "normal", maxWidth: 190, display: "inline-block", fontSize: "0.76rem" }}>
+              {row.pass.days.map((day) => formatDate(day)).join(", ")}
+            </span>
+          ) : (
+            "—"
+          ),
+      },
+      {
+        key: "price",
+        label: "Price",
+        render: (row) => {
+          const price = row.pass ? row.pass.price : (row.booking.addons || []).find((addon) => addon.name === type)?.price;
+          const nights = bookingNights(row.booking);
+          return price ? (
+            <span style={{ whiteSpace: "nowrap" }}>
+              {formatMoney(price)} / night
+              <br />
+              <small className="cell-muted">{formatMoney(Number(price) * nights)} total</small>
+            </span>
+          ) : (
+            "—"
+          );
+        },
+      },
+      {
+        key: "status",
+        label: "Status",
+        render: (row) =>
+          row.pass ? (
+            <span className={`pill pill--${PASS_TONE[row.pass.status] || "gold"}`}>
+              {row.pass.status || "Scheduled"}
+            </span>
+          ) : (
+            <StatusPill value={row.booking.bookingStatus} />
+          ),
+      },
+      {
+        key: "arrived",
+        label: "Arrived at",
+        render: (row) =>
+          row.pass ? (
+            <input
+              type="time"
+              className="input"
+              style={{ width: 132, padding: "8px 10px" }}
+              aria-label={`Arrival time for ${row.pass.experienceId}`}
+              value={timeValue(row.pass.arrivedAt)}
+              disabled={busyId === `pass-${row.pass.experienceId}`}
+              onChange={(event) => setPassTime(row.booking, row.pass, "arrivedAt", event.target.value)}
+            />
+          ) : (
+            "—"
+          ),
+      },
+      {
+        key: "departed",
+        label: "Departed at",
+        render: (row) =>
+          row.pass ? (
+            <input
+              type="time"
+              className="input"
+              style={{ width: 132, padding: "8px 10px" }}
+              aria-label={`Departure time for ${row.pass.experienceId}`}
+              value={timeValue(row.pass.departedAt)}
+              disabled={busyId === `pass-${row.pass.experienceId}`}
+              onChange={(event) => setPassTime(row.booking, row.pass, "departedAt", event.target.value)}
+            />
+          ) : (
+            "—"
+          ),
+      },
+      {
+        key: "log",
+        label: "Record",
+        render: (row) =>
+          row.pass ? (
+            <small className="cell-muted" style={{ whiteSpace: "nowrap" }}>
+              In: {stampLabel(row.pass.arrivedAt)}
+              <br />
+              Out: {stampLabel(row.pass.departedAt)}
+            </small>
+          ) : (
+            "—"
+          ),
+      },
+      {
+        key: "actions",
+        label: "Actions",
+        className: "cell-actions",
+        render: (row) =>
+          row.pass ? (
+            <div className="toolbar">
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={busyId === `pass-${row.pass.experienceId}`}
+                onClick={() => markPass(row.booking, row.pass, "Arrived")}
+              >
+                Arrived
+              </button>
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={busyId === `pass-${row.pass.experienceId}`}
+                onClick={() => markPass(row.booking, row.pass, "Departed")}
+              >
+                Departed
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                disabled={busyId === `pass-${row.pass.experienceId}`}
+                onClick={() => markPass(row.booking, row.pass, "No Show")}
+              >
+                No show
+              </button>
+            </div>
+          ) : null,
+      },
+    ];
+
+    const arrivedCount = rows.filter((row) => row.data.pass?.status === "Arrived").length;
+    const noShowCount = rows.filter((row) => row.data.pass?.status === "No Show").length;
+
     return (
       <div className="panel">
         <div className="panel__head">
           <div>
-            <h3>Kids area</h3>
-            <small>{rows.length} booking{rows.length === 1 ? "" : "s"} with Kids area add-on</small>
+            <h3>{type}</h3>
+            <small>
+              {rows.length} pass{rows.length === 1 ? "" : "es"} · {arrivedCount} arrived · {noShowCount} no show
+            </small>
           </div>
         </div>
-        <Table
-          columns={[
-            {
-        key: "guest",
-        label: "Guest",
-        render: (row) => (
-          <div style={{ display: "grid", gap: 2, maxWidth: 190 }}>
-            <span>{isStaff ? guestName(row) : "You"}</span>
-            {row.specialRequests ? (
-              <small
-                className="cell-muted"
-                style={{ fontSize: "0.72rem", lineHeight: 1.4, whiteSpace: "normal" }}
-                title={row.specialRequests}
-              >
-                <strong style={{ fontWeight: 600 }}>Request:</strong> {row.specialRequests}
-              </small>
-            ) : null}
-          </div>
-        ),
-      },
-            { key: "room", label: "Room", render: (row) => roomLabel(row) },
-            { key: "stay", label: "Stay", render: (row) => `${formatDate(row.checkInDate)} → ${formatDate(row.checkOutDate)}` },
-            { key: "addon", label: "Kids area add-on", render: (row) => {
-              const a = (row.addons || []).find((x) => x.name === "Kids area");
-              return a ? `${formatMoney(a.price)} / night` : "—";
-            } },
-            { key: "status", label: "Status", render: (row) => <StatusPill value={row.bookingStatus} /> },
-          ]}
-          rows={rows}
-          empty="Koi booking Kids area add-on ke saath nahi"
-        />
+        <div
+          style={{
+            padding: "12px 18px",
+            borderBottom: "1px solid var(--line)",
+            background: "rgba(201,162,39,0.08)",
+            fontSize: "0.82rem",
+            color: "var(--text-soft)",
+            lineHeight: 1.5,
+          }}
+        >
+          Each pass carries the ID printed on the guest's booking PDF (paid and unpaid).
+          Set the exact arrival and departure time here — Scheduled → Arrived → Departed, or No Show if the
+          guest never came.
+        </div>
+        <Table columns={columns} rows={rows} empty={`Koi ${type} pass nahi`} />
       </div>
     );
   };
@@ -1514,9 +1666,9 @@ export default function Dashboard() {
     guests: renderGuests,
     staff: renderTeam,
     profile: renderProfile,
-    gym: renderGym,
-    spa: renderSpa,
-    kids: renderKids,
+    gym: () => renderPassSection("Gym"),
+    spa: () => renderPassSection("Spa"),
+    kids: () => renderPassSection("Kids area"),
   };
 
   const renderView = views[tab] || views.overview;
