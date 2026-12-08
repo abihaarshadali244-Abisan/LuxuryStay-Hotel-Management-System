@@ -1275,30 +1275,28 @@ export default function Dashboard() {
             key: "status",
             label: "Status",
             render: (row) => {
-              const isActive = (row.status || "Active") === "Active";
-              const busy = busyId === `status-${row._id}`;
+              const isActive = (row.availability || "Not Available") === "Available";
+              const busy = busyId === `avail-${row._id}`;
               return (
                 <button
                   type="button"
                   className={`pill ${isActive ? "pill--ok" : "pill--bad"}`}
-                  style={{ cursor: busy ? "wait" : "pointer", border: "1px solid currentColor", background: "transparent" }}
+                  style={{ cursor: busy ? "wait" : "pointer" }}
                   disabled={busy}
                   title={isActive ? "Click to mark not active" : "Click to mark active"}
                   aria-pressed={isActive}
                   onClick={() =>
                     act(
-                      `status-${row._id}`,
+                      `avail-${row._id}`,
                       `/staff/${row._id}`,
-                      { method: "PUT", body: { status: isActive ? "Inactive" : "Active" } },
-                      isActive
-                        ? `${row.fullName || "Staff"} → Not Active`
-                        : `${row.fullName || "Staff"} → Active`,
+                      {
+                        method: "PUT",
+                        body: { availability: isActive ? "Not Available" : "Available" },
+                      },
+                      `${row.fullName || row.user?.fullName || "Staff"} → ${isActive ? "Not Active" : "Active"}`,
                     )
                   }
                 >
-                  <span aria-hidden="true" style={{ marginRight: 6 }}>
-                    {isActive ? "\u25CF" : "\u25CB"}
-                  </span>
                   {isActive ? "Active" : "Not Active"}
                 </button>
               );
