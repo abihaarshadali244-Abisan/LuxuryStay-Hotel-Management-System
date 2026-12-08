@@ -42,9 +42,7 @@ const NAV = [
   { key: "invoices", label: "Billing", icon: "₨", roles: ["admin", "manager", "receptionist", "guest"] },
   { key: "guests", label: "Guests", icon: "☺", roles: ["admin", "manager", "receptionist"] },
   { key: "staff", label: "Team", icon: "❖", roles: MANAGERS },
-  { key: "reports", label: "Reports", icon: "◈", roles: MANAGERS },
   { key: "profile", label: "My profile", icon: "◉", roles: ["guest"] },
-  { key: "settings", label: "Settings", icon: "⚒", roles: ["admin"] },
   { key: "gym", label: "Gym", icon: "◆", roles: ["admin"] },
   { key: "spa", label: "Spa", icon: "◈", roles: ["admin"] },
   { key: "kids", label: "Kids area", icon: "☺", roles: ["admin"] },
@@ -1309,74 +1307,6 @@ export default function Dashboard() {
     </div>
   );
 
-  const renderReports = () => {
-    const revenueSummary = revenue?.summary || revenue || {};
-    const occupancySummary = occupancy?.summary || occupancy || {};
-
-    const renderSummary = (summary) => {
-      const entries = Object.entries(summary).filter(
-        ([, value]) => typeof value === "number" || (typeof value === "string" && value.length < 32),
-      );
-
-      if (!entries.length) return <Empty title="Report me abhi numbers nahi" />;
-
-      return (
-        <div className="table-wrap">
-          <table className="data">
-            <tbody>
-              {entries.map(([key, value]) => (
-                <tr key={key}>
-                  <td className="cell-muted">{key}</td>
-                  <td className="cell-strong" style={{ textAlign: "right" }}>
-                    {typeof value === "number" && key.toLowerCase().includes("revenue")
-                      ? formatMoney(value)
-                      : String(value)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-    };
-
-    return (
-      <div className="grid-2 grid-2--even">
-        <div className="panel">
-          <div className="panel__head">
-            <div>
-              <h3>Revenue report</h3>
-              <small>All-time summary from the API</small>
-            </div>
-            <span className="pill pill--gold">Live</span>
-          </div>
-          {renderSummary(revenueSummary)}
-        </div>
-
-        <div className="panel">
-          <div className="panel__head">
-            <div>
-              <h3>Occupancy report</h3>
-              <small>Property-wide performance</small>
-            </div>
-            <span className="pill pill--gold">Live</span>
-          </div>
-          {renderSummary(occupancySummary)}
-        </div>
-
-        <div className="panel" style={{ gridColumn: "1 / -1" }}>
-          <div className="panel__head">
-            <div>
-              <h3>Revenue rhythm</h3>
-              <small>Booking value by month · last 6 months</small>
-            </div>
-          </div>
-          <BarChart3D items={revenueSeries} formatter={(value) => formatMoney(value)} />
-        </div>
-      </div>
-    );
-  };
-
   const renderProfile = () => (
     <div className="grid-2">
       <div className="panel">
@@ -1427,110 +1357,6 @@ export default function Dashboard() {
             </span>
           ))}
         </div>
-      </div>
-    </div>
-  );
-
-  const renderSettings = () => (
-    <div className="grid-2 grid-2--even">
-      <div className="panel">
-        <div className="panel__head">
-          <div>
-            <h3>Hotel settings</h3>
-            <small>Taxes and currency used on every invoice</small>
-          </div>
-        </div>
-
-        <form
-          className="auth__form"
-          style={{ width: "100%", marginTop: 0 }}
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setSettingsBusy(true);
-            try {
-              const res = await api("/settings", {
-                method: "PATCH",
-                body: {
-                  taxRate: Number(settingsForm.taxRate),
-                  currency: settingsForm.currency,
-                },
-              });
-              setSettings(pickObject(res, ["settings"]));
-              notify("Settings update ho gayi.");
-              await load(true);
-            } catch (err) {
-              notify(err.message, "bad");
-            } finally {
-              setSettingsBusy(false);
-            }
-          }}
-        >
-          <div className="field">
-            <label htmlFor="taxRate">Tax rate (%)</label>
-            <input
-              id="taxRate"
-              className="input"
-              type="number"
-              min="0"
-              max="100"
-              step="0.5"
-              value={settingsForm.taxRate}
-              onChange={(event) => setSettingsForm({ ...settingsForm, taxRate: event.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="currency">Currency</label>
-            <input
-              id="currency"
-              className="input"
-              type="text"
-              value={settingsForm.currency}
-              onChange={(event) => setSettingsForm({ ...settingsForm, currency: event.target.value })}
-            />
-          </div>
-          <button type="submit" className="btn" disabled={settingsBusy}>
-            {settingsBusy ? "Saving…" : "Save settings"}
-          </button>
-        </form>
-      </div>
-
-      <div className="panel">
-        <div className="panel__head">
-          <div>
-            <h3>Database backups</h3>
-            <small>Automated daily + on-demand</small>
-          </div>
-        </div>
-        <p className="form-note">
-          Backups <code>server/backups/</code> me JSON files ke roop me likhe jate hain. Scheduler
-          har 24 ghante chalta hai.
-        </p>
-        <div className="toolbar" style={{ marginTop: 16 }}>
-          <button
-            type="button"
-            className="btn"
-            disabled={busyId === "backup"}
-            onClick={async () => {
-              setBusyId("backup");
-              try {
-                const res = await api("/settings/backup", { method: "POST" });
-                notify(`Backup ban gaya: ${res?.backup?.fileName || "JSON file"}`);
-              } catch (err) {
-                notify(err.message, "bad");
-              } finally {
-                setBusyId("");
-              }
-            }}
-          >
-            {busyId === "backup" ? "Backing up…" : "Create backup now"}
-          </button>
-        </div>
-        {settings ? (
-          <div className="toolbar" style={{ marginTop: 18 }}>
-            <span className="pill">Tax {settings.taxRate ?? "—"}%</span>
-            <span className="pill">Currency {settings.currency || "—"}</span>
-          </div>
-        ) : null}
       </div>
     </div>
   );
@@ -1687,9 +1513,7 @@ export default function Dashboard() {
     invoices: renderInvoices,
     guests: renderGuests,
     staff: renderTeam,
-    reports: renderReports,
     profile: renderProfile,
-    settings: renderSettings,
     gym: renderGym,
     spa: renderSpa,
     kids: renderKids,
