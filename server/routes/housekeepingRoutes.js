@@ -7,6 +7,7 @@ import {
     updateHousekeepingTask,
     assignStaffToTask,
     autoGenerateCleaningTask,
+    completeHousekeepingTask,
 } from "../controllers/housekeepingController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
@@ -44,6 +45,14 @@ router.patch(
     authMiddleware,
     authorizeRoles("admin", "manager", "receptionist"),
     updateHousekeepingTask
+);
+
+// Complete housekeeping task (Admin / Manager / Receptionist / Staff)
+router.patch(
+    "/:id/complete",
+    authMiddleware,
+    authorizeRoles("admin", "manager", "receptionist", "staff"),
+    completeHousekeepingTask
 );
 
 // Assign staff to task (Admin / Manager / Receptionist only)

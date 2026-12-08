@@ -279,6 +279,47 @@ export const autoGenerateCleaningTask = async (req, res) => {
     }
 };
 
+// ========================================
+// 7. COMPLETE HOUSEKEEPING TASK
+// ========================================
+
+export const completeHousekeepingTask = async (req, res) => {
+    try {
+        const task = await Housekeeping.findById(req.params.id);
+        if (!task) {
+            return res.status(404).json({
+                success: false,
+                message: "Housekeeping task not found!",
+            });
+        }
+
+        task.status = "Completed";
+        task.completedAt = new Date();
+        if (req.body?.notes !== undefined) {
+            task.notes = req.body.notes;
+        }
+        await task.save();
+
+        // A cleaned room goes back on sale.
+        const room = await Room.findById(task.room);
+        if (room && room.status === "Cleaning") {
+            room.status = "Available";
+            await room.save();
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Task completed successfully!",
+            task,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
 export default {
     createHousekeepingTask,
     getAllHousekeepingTasks,
@@ -286,4 +327,5 @@ export default {
     updateHousekeepingTask,
     assignStaffToTask,
     autoGenerateCleaningTask,
+    completeHousekeepingTask,
 };
