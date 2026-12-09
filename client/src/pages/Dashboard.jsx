@@ -1635,20 +1635,6 @@ export default function Dashboard() {
             </small>
           </div>
         </div>
-        <div
-          style={{
-            padding: "12px 18px",
-            borderBottom: "1px solid var(--line)",
-            background: "rgba(201,162,39,0.08)",
-            fontSize: "0.82rem",
-            color: "var(--text-soft)",
-            lineHeight: 1.5,
-          }}
-        >
-          Each pass carries the ID printed on the guest's booking PDF (paid and unpaid).
-          Set the exact arrival and departure time here — Scheduled → Arrived → Departed, or No Show if the
-          guest never came.
-        </div>
         <Table columns={columns} rows={rows} empty={`Koi ${type} pass nahi`} />
       </div>
     );
