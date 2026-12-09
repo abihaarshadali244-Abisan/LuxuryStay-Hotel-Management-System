@@ -183,6 +183,9 @@ export default function Dashboard() {
   const [maintenanceError, setMaintenanceError] = useState("");
   const [maintenanceBusy, setMaintenanceBusy] = useState(false);
   const [busyId, setBusyId] = useState("");
+  // The payment dropdown shows the value staff picked right away, while the
+  // PATCH and the reload run in the background.
+  const [paymentDraft, setPaymentDraft] = useState({});
 
   const load = useCallback(
     async (silent = false) => {
@@ -778,16 +781,23 @@ export default function Dashboard() {
             <select
               className="select"
               aria-label={`Payment status for ${row.confirmationCode || row._id}`}
-              value={row.paymentStatus}
+              value={paymentDraft[row._id] ?? row.paymentStatus}
               disabled={busyId === `payment-${row._id}`}
-              onChange={(event) =>
-                act(
+              onChange={async (event) => {
+                const chosen = event.target.value;
+                setPaymentDraft((prev) => ({ ...prev, [row._id]: chosen }));
+                await act(
                   `payment-${row._id}`,
                   `/bookings/${row._id}/payment`,
-                  { method: "PATCH", body: { paymentStatus: event.target.value } },
-                  `Payment marked as ${event.target.value}`,
-                )
-              }
+                  { method: "PATCH", body: { paymentStatus: chosen } },
+                  `Payment marked as ${chosen}`,
+                );
+                setPaymentDraft((prev) => {
+                  const next = { ...prev };
+                  delete next[row._id];
+                  return next;
+                });
+              }}
             >
               <option value="Pending">Pending</option>
               <option value="Paid">Paid</option>
