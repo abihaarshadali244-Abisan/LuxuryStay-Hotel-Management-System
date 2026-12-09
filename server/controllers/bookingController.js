@@ -36,6 +36,60 @@ async function ensureInvoiceForPaidStay(booking, userId) {
     }
 }
 
+// The Payment dropdown on a reservation must also move the invoice, otherwise
+// Billing and the Charges column keep saying "Unpaid" after staff mark it Paid.
+async function syncInvoiceWithBookingPayment(booking, userId) {
+    if (!booking) return null;
+    try {
+        let invoice = await Invoice.findOne({
+            booking: booking._id,
+            status: { $ne: "Cancelled" },
+        });
+
+        if (!invoice) {
+            if (booking.paymentStatus !== "Paid") return null;
+            const created = await generateInvoiceForBooking({
+                booking,
+                notes: `Invoice for Booking #${booking._id}`,
+                createdBy: userId,
+            });
+            invoice = created?.invoice || null;
+            if (!invoice) return null;
+        }
+
+        // Real payments recorded against the booking stay counted; a manual
+        // "Paid" mark settles the rest of the invoice.
+        const completedPayments = await Payment.aggregate([
+            {
+                $match: {
+                    booking: booking._id,
+                    paymentStatus: "Completed",
+                },
+            },
+            { $group: { _id: null, totalPaid: { $sum: "$amount" } } },
+        ]);
+        const collected = completedPayments[0]?.totalPaid || 0;
+
+        const amountPaid =
+            booking.paymentStatus === "Paid"
+                ? invoice.totalAmount
+                : Math.min(collected, invoice.totalAmount);
+
+        invoice.amountPaid = Number(amountPaid.toFixed(2));
+        invoice.balanceDue = Number(Math.max(0, invoice.totalAmount - invoice.amountPaid).toFixed(2));
+        invoice.paymentStatus =
+            invoice.balanceDue === 0 ? "Paid" : invoice.amountPaid > 0 ? "Partially Paid" : "Unpaid";
+        if (invoice.paymentStatus === "Paid" && invoice.status === "Draft") {
+            invoice.status = "Issued";
+        }
+        await invoice.save();
+
+        return invoice;
+    } catch {
+        return null;
+    }
+}
+
 // Email the guest the exact PDF that staff see in the billing ledger.
 async function emailInvoicePdf(invoice) {
     if (!invoice) return null;
@@ -494,9 +548,8 @@ export const updatePaymentStatus = async (req, res) => {
         booking.paymentStatus = paymentStatus;
         await booking.save();
 
-        // Marking a checked-in booking as paid creates/updates its invoice in billing.
-
-        const paymentInvoice = await ensureInvoiceForPaidStay(booking, req.user.id);
+        // Marking a booking as paid creates/updates its invoice in billing.
+        const paymentInvoice = await syncInvoiceWithBookingPayment(booking, req.user.id);
 
         // If payment is marked as Paid, send notification to guest's email
         if (paymentStatus === "Paid" && previousStatus !== "Paid") {
