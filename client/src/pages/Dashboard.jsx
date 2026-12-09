@@ -1145,21 +1145,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div
-        style={{
-          padding: "12px 18px",
-          borderBottom: "1px solid var(--line)",
-          background: "rgba(201,162,39,0.08)",
-          fontSize: "0.82rem",
-          color: "var(--text-soft)",
-          lineHeight: 1.5,
-        }}
-      >
-        Every reservation has a <strong>Booking PDF (payment pending)</strong> from the moment it is
-        made. Once the payment is marked paid, the <strong>Payment PDF (paid)</strong> is added
-        alongside it — both stay in Billing.
-      </div>
-
       <Table
         columns={[
           {
