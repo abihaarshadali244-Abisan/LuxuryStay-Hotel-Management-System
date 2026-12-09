@@ -539,7 +539,6 @@ export default function Dashboard() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: 700, color: "var(--text)" }}>Revenue & Occupancy</h3>
-                <small style={{ color: "var(--text-soft)", opacity: 0.8, fontSize: "0.8rem" }}>Last 6 months performance</small>
               </div>
               <div style={{ background: "var(--gold)", color: "var(--bg)", padding: "6px 14px", borderRadius: "20px", fontSize: "0.75rem", fontWeight: 700 }}>
                 Live
@@ -556,7 +555,6 @@ export default function Dashboard() {
           <div className="panel__head" style={{ padding: "24px 28px", borderBottom: "1px solid var(--line)", background: "linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%)" }}>
             <div>
               <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: 700, color: "var(--text)" }}>Room Status</h3>
-              <small style={{ color: "var(--text-soft)", opacity: 0.8, fontSize: "0.8rem" }}>Live across property</small>
             </div>
           </div>
           <div style={{ padding: "28px" }}>
@@ -582,7 +580,6 @@ export default function Dashboard() {
           <div className="panel__head" style={{ padding: "24px 28px", borderBottom: "1px solid var(--line)", background: "linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%)" }}>
             <div>
               <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: 700, color: "var(--text)" }}>Operations Queue</h3>
-              <small style={{ color: "var(--text-soft)", opacity: 0.8, fontSize: "0.8rem" }}>Housekeeping & maintenance</small>
             </div>
           </div>
           <div style={{ padding: "28px" }}>
@@ -602,7 +599,6 @@ export default function Dashboard() {
           <div className="panel__head" style={{ padding: "24px 28px", borderBottom: "1px solid var(--line)", background: "linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%)" }}>
             <div>
               <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: 700, color: "var(--text)" }}>Bookings Trend</h3>
-              <small style={{ color: "var(--text-soft)", opacity: 0.8, fontSize: "0.8rem" }}>Monthly bookings count</small>
             </div>
           </div>
           <div style={{ padding: "28px" }}>
@@ -617,7 +613,6 @@ export default function Dashboard() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div>
               <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: 700, color: "var(--text)" }}>Latest Reservations</h3>
-              <small style={{ color: "var(--text-soft)", opacity: 0.8, fontSize: "0.8rem" }}>(click to view all)</small>
             </div>
             <div style={{ background: "var(--surface-2)", padding: "6px 14px", borderRadius: "20px", fontSize: "0.75rem", color: "var(--text-soft)" }}>
               {myBookings.slice(0, 5).length} shown
@@ -844,7 +839,6 @@ export default function Dashboard() {
         <div className="panel__head">
           <div>
             <h3>{role === "guest" ? "My reservations" : "Reservation book"}</h3>
-            <small>{bookings.length} reservations</small>
           </div>
           <Link to="/rooms" className="btn btn--ghost btn--sm">New reservation</Link>
         </div>
@@ -858,7 +852,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Room inventory</h3>
-          <small>{rooms.length} rooms · live status</small>
         </div>
         {isManager ? (
           <button type="button" className="btn btn--sm" onClick={() => setRoomModal(true)}>
@@ -920,7 +913,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Housekeeping board</h3>
-          <small>{housekeeping.filter((task) => task.status !== "Completed").length} open tasks</small>
         </div>
       </div>
 
@@ -971,7 +963,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Maintenance requests</h3>
-          <small>{maintenance.filter((item) => item.status !== "Resolved").length} open requests</small>
         </div>
       </div>
 
@@ -1026,7 +1017,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Contact messages</h3>
-          <small>{contacts.filter((c) => c.status === "New").length} new · {contacts.length} total</small>
         </div>
       </div>
 
@@ -1074,7 +1064,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Guest reviews</h3>
-          <small>{reviews.length} reviews · {reviews.filter((r) => r.rating >= 4).length} positive · {reviews.filter((r) => r.rating <= 2).length} negative</small>
         </div>
       </div>
 
@@ -1153,9 +1142,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>{role === "guest" ? "My invoices" : "Billing ledger"}</h3>
-          <small>
-            {invoices.length} invoices · {invoiceDocuments.length} PDFs
-          </small>
         </div>
       </div>
 
@@ -1241,7 +1227,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Guest profiles</h3>
-          <small>{guests.length} guests</small>
         </div>
       </div>
 
@@ -1278,7 +1263,6 @@ export default function Dashboard() {
       <div className="panel__head">
         <div>
           <h3>Team roster</h3>
-          <small>{staffList.length} staff profiles · aaj availability update karein</small>
         </div>
         {isAdmin ? (
           <button type="button" className="btn btn--sm" onClick={() => setStaffModal(true)}>
@@ -1372,7 +1356,6 @@ export default function Dashboard() {
         <div className="panel__head">
           <div>
             <h3>My profile</h3>
-            <small>LuxuryStay member</small>
           </div>
           <span className="pill pill--gold">{user?.role}</span>
         </div>
@@ -1402,7 +1385,6 @@ export default function Dashboard() {
         <div className="panel__head">
           <div>
             <h3>Your stay preferences</h3>
-            <small>Saved to your guest profile</small>
           </div>
         </div>
         <p className="form-note">
@@ -1622,17 +1604,11 @@ export default function Dashboard() {
       },
     ];
 
-    const arrivedCount = rows.filter((row) => row.data.pass?.status === "Arrived").length;
-    const noShowCount = rows.filter((row) => row.data.pass?.status === "No Show").length;
-
     return (
       <div className="panel">
         <div className="panel__head">
           <div>
             <h3>{type}</h3>
-            <small>
-              {rows.length} pass{rows.length === 1 ? "" : "es"} · {arrivedCount} arrived · {noShowCount} no show
-            </small>
           </div>
         </div>
         <Table columns={columns} rows={rows} empty={`Koi ${type} pass nahi`} />
