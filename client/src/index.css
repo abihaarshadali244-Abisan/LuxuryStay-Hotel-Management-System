@@ -2237,8 +2237,11 @@ table.data td.cell-document {
   font-size: 0.75rem;
 }
 
-/* Reservation book: compact table that fits its panel instead of scrolling sideways. */
+/* Reservation book: compact table that fits its panel instead of scrolling sideways.
+   The min-width stops narrow windows from squeezing every cell into a wrapped
+   stack; the wrapper scrolls sideways instead. */
 .panel--bookings table.data {
+  min-width: 1080px;
   font-size: 0.8rem;
 }
 
@@ -2311,10 +2314,10 @@ table.data td.cell-document {
 
 .panel--bookings table.data td.cell-charges .charges-list {
   display: grid;
-  gap: 3px;
-  min-width: 176px;
-  font-size: 0.7rem;
-  line-height: 1.5;
+  gap: 1px;
+  min-width: 168px;
+  font-size: 0.68rem;
+  line-height: 1.4;
 }
 
 .charges-list > span {
