@@ -809,22 +809,39 @@ export default function Dashboard() {
             (item) => String(item.booking?._id || item.booking) === String(row._id),
           );
           return (
-            <div style={{ display: "grid", gap: 2, fontSize: "0.72rem", lineHeight: 1.45, maxWidth: 210 }}>
-              <span>Room · {nights} night{nights === 1 ? "" : "s"}: {formatMoney(room)}</span>
+            <div className="charges-list">
+              <span>
+                <em>Room</em>
+                <b>
+                  {nights} night{nights === 1 ? "" : "s"} · {formatMoney(room)}
+                </b>
+              </span>
               {(row.addons || []).map((addon) => (
                 <span key={addon.name}>
-                  {addon.name}: {formatMoney(Number(addon.price) * nights)}
+                  <em>{addon.name}</em>
+                  <b>{formatMoney(Number(addon.price) * nights)}</b>
                 </span>
               ))}
-              {invoice ? <span>Tax ({invoice.taxRate}%): {formatMoney(invoice.taxAmount)}</span> : null}
               {invoice ? (
                 <span>
-                  Invoice: {formatMoney(invoice.totalAmount)} · {invoice.paymentStatus}
+                  <em>Tax ({invoice.taxRate}%)</em>
+                  <b>{formatMoney(invoice.taxAmount)}</b>
                 </span>
               ) : null}
-              {(row.experiences || []).length ? (
-                <span>Passes: {row.experiences.map((pass) => pass.experienceId).join(", ")}</span>
+              {invoice ? (
+                <span className="charges-list__total">
+                  <em>Invoice</em>
+                  <b>
+                    {formatMoney(invoice.totalAmount)} · {invoice.paymentStatus}
+                  </b>
+                </span>
               ) : null}
+              {(row.experiences || []).map((pass) => (
+                <span key={pass.experienceId} className="charges-list__pass">
+                  <em>{pass.type}</em>
+                  <b>{pass.experienceId}</b>
+                </span>
+              ))}
             </div>
           );
         },

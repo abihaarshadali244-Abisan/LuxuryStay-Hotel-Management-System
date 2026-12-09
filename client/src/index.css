@@ -2301,6 +2301,52 @@ table.data td.cell-document {
   text-align: right;
 }
 
+/* Charges cell: one compact line per item (label left, amount right) so the
+   row does not wrap into a tall stack. */
+.panel--bookings table.data th.cell-charges,
+.panel--bookings table.data td.cell-charges {
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.panel--bookings table.data td.cell-charges .charges-list {
+  display: grid;
+  gap: 3px;
+  min-width: 176px;
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.charges-list > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.charges-list em {
+  font-style: normal;
+  color: var(--text-soft);
+}
+
+.charges-list b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.charges-list .charges-list__total {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.charges-list .charges-list__pass b {
+  font-size: 0.64rem;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+}
+
 .panel--bookings table.data th.cell-actions,
 .panel--bookings table.data td.cell-actions {
   text-align: right;
